@@ -26,15 +26,28 @@ describe('InputFileMeta', () => {
     expect(document.querySelector('input[type="file"]')).not.toBeNull()
   })
 
-  it('shows the file name after a file is chosen, and hides the picker', async () => {
+  it('shows the file name after a file is chosen, and keeps the picker', async () => {
     const user = userEvent.setup()
     const { container } = renderFile({ defaultValues: { attachment: {} } })
 
     const input = container.querySelector('input[type="file"]') as HTMLInputElement
     await user.upload(input, new File(['Hi'], 'note.txt', { type: 'text/plain' }))
 
-    await waitFor(() => expect(screen.getByDisplayValue('note.txt')).toBeInTheDocument())
-    expect(container.querySelector('input[type="file"]')).toBeNull()
+    await waitFor(() => expect(screen.getByText('note.txt')).toBeInTheDocument())
+    expect(container.querySelector('input[type="file"]')).not.toBeNull()
+  })
+
+  it('replaces a just-chosen file with another before submit', async () => {
+    const user = userEvent.setup()
+    const { container } = renderFile({ defaultValues: { attachment: {} } })
+
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement
+    await user.upload(input, new File(['Hi'], 'note.txt', { type: 'text/plain' }))
+    await waitFor(() => expect(screen.getByText('note.txt')).toBeInTheDocument())
+
+    await user.upload(input, new File(['Bye'], 'other.md', { type: 'text/markdown' }))
+    await waitFor(() => expect(screen.getByText('other.md')).toBeInTheDocument())
+    expect(screen.queryByText('note.txt')).not.toBeInTheDocument()
   })
 
   it('shows the persisted file name and does not offer a picker', () => {

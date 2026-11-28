@@ -6,6 +6,7 @@ import {
   fileMetaFromFile,
   fileMetaName,
   isEmptyFileMeta,
+  isPersistedFileMeta,
   parseFileMeta,
 } from '@/lib/fileMeta'
 import { formatByteSize } from '@/lib/number-format'
@@ -21,7 +22,8 @@ import { describedBy, labelId } from './fieldAria'
  * The control for the catalog `file` format.
  *
  * Empty (`{}`) is a picker. Choosing a file writes `{ content, file_name,
- * content_type, size }` into the field — `content` is write-only base64.
+ * content_type, size }` into the field — `content` is write-only base64 —
+ * and the picker stays so a wrong choice can be replaced before save.
  * A value that already has a name and no content is persisted: the name is
  * shown and the picker is not, because replacing a stored file is a later
  * task. SchemaForm omits that persisted object on submit.
@@ -49,6 +51,7 @@ export function InputFileMeta({
         const error = sizeError ?? field.state.meta.errors?.[0]
         const meta = parseFileMeta(field.state.value)
         const empty = isEmptyFileMeta(field.state.value)
+        const persisted = isPersistedFileMeta(field.state.value)
         const displayName = fileMetaName(meta, label || name)
 
         async function handleSelect(file: File) {
@@ -73,10 +76,11 @@ export function InputFileMeta({
         return (
           <div className="pt-2 space-y-1">
             <FormLabel htmlFor={name} label={label} description={description} required={required} error={!!error} />
-            {empty && !locked ? (
+            {!persisted && !locked ? (
               <FileInput
                 id={name}
                 downloadName={label || name}
+                displayText={empty ? undefined : displayName}
                 disabled={disabled}
                 readOnly={readonly}
                 required={required}

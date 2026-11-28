@@ -9,6 +9,12 @@ export interface FileInputProps {
   id: string
   /** The field's current contents, already decoded. */
   bytes?: Uint8Array
+  /**
+   * Text shown instead of the byte size. The catalog `file` format uses this
+   * for a just-chosen name so the upload button can stay, without implying
+   * the bytes are held in this control (they are not — they are form JSON).
+   */
+  displayText?: string
   /** Name to offer the download as. */
   downloadName: string
   disabled?: boolean
@@ -37,6 +43,7 @@ export interface FileInputProps {
 export function FileInput({
   id,
   bytes,
+  displayText,
   downloadName,
   disabled,
   readOnly,
@@ -101,7 +108,8 @@ export function FileInput({
       {/* The only place the field's contents are described, so it announces on
           its own when a file is chosen or cleared. */}
       <InputGroupText aria-live="polite" className="flex-1 truncate px-1">
-        {bytes && bytes.length > 0 ? formatByteSize(bytes.length, locale) : t('No file')}
+        {displayText
+          || (bytes && bytes.length > 0 ? formatByteSize(bytes.length, locale) : t('No file'))}
       </InputGroupText>
 
       <InputGroupAddon align="inline-end">

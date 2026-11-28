@@ -35,7 +35,7 @@ describe('SchemaForm file format', () => {
 
     const input = container.querySelector('input[type="file"]') as HTMLInputElement
     await user.upload(input, new File(['Hi'], 'note.txt', { type: 'text/plain' }))
-    await waitFor(() => expect(screen.getByDisplayValue('note.txt')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('note.txt')).toBeInTheDocument())
 
     await user.click(screen.getByRole('button', { name: /submit/i }))
 
