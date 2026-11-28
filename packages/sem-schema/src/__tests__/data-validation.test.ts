@@ -507,6 +507,33 @@ describe('Data Validation Tests', () => {
     });
   });
 
+  describe('Format: reference-polymorph', () => {
+    const schema = { type: 'string', format: 'reference-polymorph' };
+
+    it('should accept entity-name:id strings', () => {
+      expect(validateData('tasks:TASK-5', schema).valid).toBe(true);
+      expect(validateData('modules:1', schema).valid).toBe(true);
+      expect(validateData('entities:modules', schema).valid).toBe(true);
+    });
+
+    it('should accept an empty string so an optional field can stay empty', () => {
+      expect(validateData('', schema).valid).toBe(true);
+    });
+
+    it('should reject values that are not entity-name:id', () => {
+      expect(validateData('nope', schema).valid).toBe(false);
+      expect(validateData('tasks:', schema).valid).toBe(false);
+      expect(validateData(':TASK-5', schema).valid).toBe(false);
+      expect(validateData('1tasks:1', schema).valid).toBe(false);
+      expect(validateData(7, schema).valid).toBe(false);
+    });
+
+    it('should infer type string when format is provided without type', () => {
+      expect(validateData('tasks:TASK-5', { format: 'reference-polymorph' }).valid).toBe(true);
+      expect(validateData(7, { format: 'reference-polymorph' }).valid).toBe(false);
+    });
+  });
+
   describe('Format: rating', () => {
     const ratingWith = (props: Record<string, unknown>) => ({
       type: 'object',

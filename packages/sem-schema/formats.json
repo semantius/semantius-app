@@ -51,6 +51,10 @@
     "type": "integer",
     "description": "Key of the record that owns this one"
   },
+  "reference-polymorph": {
+    "type": "string",
+    "description": "Key of a record in another entity, stored as entity-name:id"
+  },
   "enum": {
     "type": "string",
     "description": "One of the values listed in enum"

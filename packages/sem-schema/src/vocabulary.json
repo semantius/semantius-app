@@ -25,6 +25,7 @@
         { "const": "jsonlogic", "jsonType": ["object", "array", "string", "number", "integer", "boolean", "null"], "description": "JsonLogic rule, checked against the operators of the Semantius backend" },
         { "const": "reference", "jsonType": "integer", "description": "Key of a record in another entity" },
         { "const": "parent", "jsonType": "integer", "description": "Key of the record that owns this one" },
+        { "const": "reference-polymorph", "jsonType": "string", "description": "Key of a record in another entity, stored as entity-name:id" },
         { "const": "enum", "jsonType": "string", "description": "One of the values listed in enum" },
         { "const": "color", "jsonType": "string", "description": "HTML Color" },
         { "const": "icon", "jsonType": "string", "description": "Internal icon name or external SVG file url" },

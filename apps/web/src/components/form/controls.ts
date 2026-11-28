@@ -46,6 +46,7 @@ import { InputRelativeJsonPointer } from './InputRelativeJsonPointer'
 import { InputRegex } from './InputRegex'
 import { InputEnum } from './InputEnum'
 import { InputReference } from './InputReference'
+import { InputReferencePolymorph } from './InputReferencePolymorph'
 import { InputIcon } from './InputIcon'
 import { InputColor } from './InputColor'
 import type { FormControlProps } from './types'
@@ -109,6 +110,7 @@ export const controls: Record<FormatName, FormatEntry> = {
   // Relations.
   reference: text(InputReference),
   parent: text(InputReference),
+  'reference-polymorph': text(InputReferencePolymorph),
   enum: text(InputEnum),
 
   // Catalog extras: color is an HTML color string with a dropdown picker,
