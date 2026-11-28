@@ -6,6 +6,7 @@ import {
   dollarToIcu,
   fillPlaceholders,
   foreignKeyTables,
+  isCatalogClass,
   isVerbatimKey,
   parseServerError,
 } from './errors'
@@ -157,6 +158,25 @@ describe('isVerbatimKey', () => {
     // The reserved segment has to be followed by a dot: a code string may not
     // start with `module.`, but `modules are listed here` is ordinary English.
     expect(isVerbatimKey('modules are listed here')).toBe(false)
+  })
+
+  it('names no class-91 key: block 910xx continues the full class 90', () => {
+    // 900xx-909xx fill class 90, so the attachables block 910xx is SQLSTATE
+    // class 91 (docs/error-contract.md). Verbatim, `${table}` reached the
+    // screen as a literal `{table}`.
+    expect(isVerbatimKey('91007')).toBe(false)
+    expect(isVerbatimKey('91007.hint')).toBe(false)
+  })
+})
+
+describe('isCatalogClass', () => {
+  it('owns classes 90, 91 and 99, and no other', () => {
+    expect(isCatalogClass('90001')).toBe(true)
+    expect(isCatalogClass('91007')).toBe(true)
+    expect(isCatalogClass('99017')).toBe(true)
+    expect(isCatalogClass('23505')).toBe(false)
+    expect(isCatalogClass('42501')).toBe(false)
+    expect(isCatalogClass('92001')).toBe(false)
   })
 })
 

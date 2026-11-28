@@ -53,6 +53,15 @@ describe('translate', () => {
     expect(translate(broken)).toBe(broken)
   })
 
+  it('formats a class-91 platform message rather than taking it for a server sentence', () => {
+    expect(
+      translate(
+        { id: ['91007'], defaultMessage: '{table} is a link entity the dictionary maintains' },
+        { table: 'tasks_links' },
+      ),
+    ).toBe('tasks_links is a link entity the dictionary maintains')
+  })
+
   it('still formats what is valid ICU', () => {
     expect(translate('{count, plural, one {# row} other {# rows}}', { count: 2 })).toBe('2 rows')
     expect(translate('Delete {label}?', { label: 'Orders' })).toBe('Delete Orders?')
