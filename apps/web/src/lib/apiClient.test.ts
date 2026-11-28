@@ -213,6 +213,24 @@ describe('apiClient', () => {
       expect(buildPostgRESTSelect(metadata, false)).toBe('id,product_name,supplier_id,supplier_id_label:supplier_id(company_name)')
     })
 
+    it('does not request a _label companion for reference-polymorph, even if reference_table is set', () => {
+      // The target table lives in the stored value (`entity-name:id`), not on
+      // the field, so there is no generated column or embed to select.
+      const metadata = {
+        properties: {
+          id: { type: 'integer' },
+          target: {
+            type: 'string',
+            format: 'reference-polymorph',
+            reference_table: 'tasks',
+            reference_table_label_column: 'name',
+          },
+        },
+      }
+      expect(buildPostgRESTSelect(metadata, true)).toBe('id,target')
+      expect(buildPostgRESTSelect(metadata, false)).toBe('id,target')
+    })
+
     it('only adds _label field when both reference_table and reference_table_label_column are present', () => {
       const metadata = {
         properties: {

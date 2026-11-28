@@ -54,6 +54,7 @@ import { Badge } from '@/components/ui/badge'
 import { NamedIcon } from '@/components/ui-ext/named-icon'
 import { EnumBadge } from '@/components/ui-ext/enum-value'
 import { ColorSwatch } from '@/components/ui-ext/color-picker'
+import { PolymorphLabelText } from '@/components/form/PolymorphLabelText'
 import {
   MoreHorizontal,
   Pencil,
@@ -839,6 +840,17 @@ export function DataTableView({
         },
         cell: ({ row }) => {
           const value = row.original[key]
+
+          if (property.format === 'reference-polymorph') {
+            return (
+              <PolymorphLabelText
+                value={value}
+                className={truncateClasses}
+                style={truncateStyle}
+                showTitle={showTitle}
+              />
+            )
+          }
 
           if (property.reference_table && property.reference_table_label_column) {
             const labelKey = `${key}_label`

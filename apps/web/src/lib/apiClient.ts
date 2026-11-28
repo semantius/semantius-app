@@ -304,6 +304,11 @@ export function buildPostgRESTSelect(metadata: EntityMetadata, autoLabel: boolea
 
     // Always include the field itself (the ID)
     selects.push(fieldName)
+
+    // A polymorph value is `entity-name:id`; the target table is not a single
+    // FK, so there is no `{field}_label` column or embed to request. The grid
+    // and the form load that label asynchronously.
+    if (property.format === 'reference-polymorph') continue
     
     // If field has a foreign key reference, add aliased embedded resource.
     // Use PostgREST's FK-column embed form: alias:fk_column(label_column).

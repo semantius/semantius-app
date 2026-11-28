@@ -46,6 +46,7 @@ import { InputRelativeJsonPointer } from './InputRelativeJsonPointer'
 import { InputRegex } from './InputRegex'
 import { InputEnum } from './InputEnum'
 import { InputReference } from './InputReference'
+import { InputReferencePolymorph } from './InputReferencePolymorph'
 import { InputIcon } from './InputIcon'
 import { InputColor } from './InputColor'
 import type { FormControlProps } from './types'
@@ -109,6 +110,7 @@ export const controls: Record<FormatName, FormatEntry> = {
   // Relations.
   reference: text(InputReference),
   parent: text(InputReference),
+  'reference-polymorph': text(InputReferencePolymorph),
   enum: text(InputEnum),
 
   // Catalog extras: color is an HTML color string with a dropdown picker,
@@ -117,14 +119,13 @@ export const controls: Record<FormatName, FormatEntry> = {
   icon: { control: InputIcon, width: 'm', gridColumn: true },
   rating: compact(InputNumber),
 
-  // Placeholders: these three are in the catalog, and each control is still to
+  // Placeholders: these two are in the catalog, and each control is still to
   // be specified. Each borrows the entry of the format its value is shaped like,
   // so that it can be edited and saved without loss in the meantime. A file is
-  // metadata held as a JSON value (it validates the same as json), markdown is
-  // multi-line text, and reference-polymorph is a `<table>:<key>` string.
+  // metadata held as a JSON value (it validates the same as json); markdown is
+  // multi-line text. `reference-polymorph` has its own control in Relations.
   file: jsonEditor,
   markdown: { control: InputTextarea, width: 'w', gridColumn: true },
-  'reference-polymorph': text(InputText),
 
   // Date and time. All three are typed columns that reject an empty string.
   // A date or a time is one short value, so it takes a quarter like a number
