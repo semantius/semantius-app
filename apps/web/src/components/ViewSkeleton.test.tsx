@@ -46,9 +46,7 @@ describe('ViewSkeleton', () => {
         owner_id_label: { type: 'string', format: 'text', ctype: 'fk_label' },
         created_at: { type: 'string', format: 'date-time' },
         // Skipped because the registry entry says `gridColumn: false`, which is
-        // the same list the grid itself reads. (This fixture used `markdown`,
-        // which is not a catalog format at all — the old skip list named it and
-        // nothing could ever have produced it.)
+        // the same list the grid itself reads.
         notes: { type: 'string', format: 'html' },
       },
     }

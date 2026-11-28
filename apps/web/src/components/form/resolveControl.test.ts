@@ -11,7 +11,7 @@ describe('resolveControl', () => {
   })
 
   it('falls unknown names back to the text control', () => {
-    expect(resolveControl({ format: 'markdown' })).toBe(controls.text)
+    expect(resolveControl({ format: 'no-such-format' })).toBe(controls.text)
     expect(resolveControl({ format: 'Text' })).toBe(controls.text)
     // Prototype names are not catalog formats (`isFormatName` uses Object.hasOwn),
     // so they take the same unknown-name path rather than resolving as themselves.
@@ -65,11 +65,11 @@ describe('assertSupportedFormats', () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
     expect(() =>
       assertSupportedFormats({
-        properties: { notes: { type: 'string', format: 'markdown', title: 'Notes' } },
+        properties: { notes: { type: 'string', format: 'no-such-format', title: 'Notes' } },
       }),
     ).not.toThrow()
     expect(spy).toHaveBeenCalledWith(
-      'Notes (notes) has the format "markdown", which is not supported.',
+      'Notes (notes) has the format "no-such-format", which is not supported.',
     )
   })
 
@@ -89,7 +89,7 @@ describe('assertSupportedFormats', () => {
         properties: {
           ok_field: { type: 'string', format: 'text' },
           missing: { type: 'string' },
-          unknown: { type: 'string', format: 'markdown' },
+          unknown: { type: 'string', format: 'no-such-format' },
         },
       })
     } catch (err) {
@@ -101,7 +101,7 @@ describe('assertSupportedFormats', () => {
     expect(details.details).not.toContain('ok_field')
     expect(details.details).not.toContain('unknown')
     expect(spy).toHaveBeenCalledWith(
-      'unknown (unknown) has the format "markdown", which is not supported.',
+      'unknown (unknown) has the format "no-such-format", which is not supported.',
     )
   })
 
