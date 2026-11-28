@@ -1,0 +1,78 @@
+import { describe, it, expect } from 'vitest'
+import { screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { InputFileMeta } from '../InputFileMeta'
+import { MAX_FILE_BYTES } from '@/lib/fileEncoding'
+import { renderControl } from './harness'
+
+function renderFile(options: Parameters<typeof renderControl>[1] = {}) {
+  return renderControl(
+    <InputFileMeta name="attachment" label="Attachment" schema={{ format: 'file' }} />,
+    options,
+  )
+}
+
+describe('InputFileMeta', () => {
+  it('is named by its label, through the button the label points at', async () => {
+    renderFile()
+    const button = document.getElementById('attachment')
+    expect(button?.tagName).toBe('BUTTON')
+    await waitFor(() => expect(button).toHaveAccessibleName(/Attachment/))
+  })
+
+  it('offers a file picker when the value is empty JSON', () => {
+    renderFile({ defaultValues: { attachment: {} } })
+    expect(screen.getByText('No file')).toBeInTheDocument()
+    expect(document.querySelector('input[type="file"]')).not.toBeNull()
+  })
+
+  it('shows the file name after a file is chosen, and hides the picker', async () => {
+    const user = userEvent.setup()
+    const { container } = renderFile({ defaultValues: { attachment: {} } })
+
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement
+    await user.upload(input, new File(['Hi'], 'note.txt', { type: 'text/plain' }))
+
+    await waitFor(() => expect(screen.getByDisplayValue('note.txt')).toBeInTheDocument())
+    expect(container.querySelector('input[type="file"]')).toBeNull()
+  })
+
+  it('shows the persisted file name and does not offer a picker', () => {
+    renderFile({
+      defaultValues: {
+        attachment: { file_name: 'report.pdf', content_type: 'application/pdf', size: 52133 },
+      },
+    })
+    expect(screen.getByDisplayValue('report.pdf')).toBeInTheDocument()
+    expect(document.querySelector('input[type="file"]')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Choose a file' })).not.toBeInTheDocument()
+  })
+
+  it('refuses a file over the cap and keeps the picker', async () => {
+    const user = userEvent.setup()
+    const { container } = renderFile({ defaultValues: { attachment: {} } })
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement
+
+    await user.upload(input, new File([new Uint8Array(MAX_FILE_BYTES + 1)], 'big.bin'))
+
+    await waitFor(() => expect(screen.getByText(/is larger than/)).toBeInTheDocument())
+    expect(screen.getByText('No file')).toBeInTheDocument()
+    expect(container.querySelector('input[type="file"]')).not.toBeNull()
+  })
+
+  it('renders nothing when hidden', () => {
+    renderControl(
+      <InputFileMeta name="attachment" label="Attachment" inputMode="hidden" schema={{ format: 'file' }} />,
+    )
+    expect(screen.queryByText('No file')).not.toBeInTheDocument()
+  })
+
+  it('shows No file without a picker when readonly and empty', () => {
+    renderControl(
+      <InputFileMeta name="attachment" label="Attachment" inputMode="readonly" schema={{ format: 'file' }} />,
+      { defaultValues: { attachment: {} } },
+    )
+    expect(screen.getByDisplayValue('No file')).toBeInTheDocument()
+    expect(document.querySelector('input[type="file"]')).toBeNull()
+  })
+})

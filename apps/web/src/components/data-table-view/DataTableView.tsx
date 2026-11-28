@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils'
 import { formatNumberForDisplay, resolvePrecision } from '@/lib/number-format'
 import { resolveControl } from '@/components/form/resolveControl'
 import { formatDateForDisplay, isDateFormat } from '@/lib/date-format'
+import { fileMetaName, parseFileMeta } from '@/lib/fileMeta'
 import { enumEntries, enumEntry, enumLabel, useFormattingLocale, useT, type TranslateFn } from '@/i18n'
 import { useTable } from '@/hooks/useTable'
 import { useUpdateRecord } from '@/hooks/useTableMutations'
@@ -936,6 +937,11 @@ export function DataTableView({
                 <span className="sr-only">{colorValue}</span>
               </div>
             )
+          }
+
+          if (property.format === 'file') {
+            const text = fileMetaName(parseFileMeta(value)) || '-'
+            return <div className={truncateClasses} style={truncateStyle} title={showTitle ? text : undefined}>{text}</div>
           }
 
           const text = String(value ?? '-')

@@ -344,6 +344,22 @@ describe('SchemaForm', () => {
       expect(trigger.tagName).toBe('BUTTON')
       expect(trigger).toHaveTextContent('No color')
     })
+
+    it('should use a file picker for file format', () => {
+      render(
+        <SchemaForm
+          schema={{
+            type: 'object',
+            properties: {
+              attachment: { format: 'file', title: 'Attachment' },
+            },
+          }}
+        />,
+      )
+
+      expect(screen.getByText('No file')).toBeInTheDocument()
+      expect(document.getElementById('attachment')?.tagName).toBe('BUTTON')
+    })
   })
 
   describe('Reset Functionality', () => {

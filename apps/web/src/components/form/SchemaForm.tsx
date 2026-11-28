@@ -3,6 +3,7 @@ import { revalidateLogic, useForm } from '@tanstack/react-form'
 import { validateData } from 'sem-schema'
 import { assertSupportedFormats, resolveControl } from './resolveControl'
 import { generateDefaultValue, isSyntheticLabelField } from './formDefaults'
+import { isEmptyFileMeta, isPersistedFileMeta, parseFileMeta } from '@/lib/fileMeta'
 import { withRuleContext, type RecordContext } from '@/lib/ruleContext'
 import { modelDefault } from '@/lib/modelDefaults'
 import { appError } from '@/lib/appError'
@@ -382,9 +383,16 @@ function validateField(
 ): string | undefined {
   const isRequired = inputMode === 'required'
 
+  const format = (fieldSchema as { format?: unknown }).format
+
   // For required fields, check for empty values
   if (isRequired) {
     if (value === undefined || value === null || value === '') {
+      return t('must not be empty')
+    }
+    // A file field's empty JSON is `{}`, not `''` — the column default, and
+    // not a chosen file.
+    if (format === 'file' && isEmptyFileMeta(value)) {
       return t('must not be empty')
     }
   }
@@ -392,6 +400,9 @@ function validateField(
   // For non-required fields, if value is empty/undefined, skip validation
   // This prevents enum validation errors when no selection is made on optional fields
   if (!isRequired && (value === undefined || value === null || value === '')) {
+    return undefined
+  }
+  if (!isRequired && format === 'file' && isEmptyFileMeta(value)) {
     return undefined
   }
 
@@ -412,7 +423,6 @@ function validateField(
   // it type-checks what it is given — so an unparseable string must stay a
   // string and fail as a type error, while a parseable one has to be a real
   // value before it is checked against the schema.
-  const format = (fieldSchema as any).format
   let checked = value
   if ((format === 'object' || format === 'array') && typeof value === 'string') {
     try {
@@ -644,6 +654,11 @@ export function SchemaForm({ schema, initialValue, onSubmit, formMode = 'edit', 
         return true
       }
 
+      // Persisted file fields stay in cleanedValue through validateData so a
+      // required one still has a value, then are stripped before onSubmit —
+      // posting metadata without `content` would look like a new upload.
+      const persistedFileFields: string[] = []
+
       for (const key of allFields) {
         const propSchema = properties[key]
 
@@ -652,6 +667,20 @@ export function SchemaForm({ schema, initialValue, onSubmit, formMode = 'edit', 
         const format = (propSchema as any).format
         const fieldValue = value[key]
         const entry = resolveControl({ format })
+
+        if (format === 'file') {
+          if (isPersistedFileMeta(fieldValue)) {
+            cleanedValue[key] = parseFileMeta(fieldValue)
+            persistedFileFields.push(key)
+          } else if (isEmptyFileMeta(fieldValue)) {
+            // `{}` is the empty JSON; a required field has to fail the same
+            // as `''`, so it is sent as null for inputMode required.
+            cleanedValue[key] = modeNow(key) === 'required' ? null : {}
+          } else {
+            cleanedValue[key] = parseFileMeta(fieldValue) ?? fieldValue
+          }
+          continue
+        }
 
         if (entry?.emptyValue === 'default' && typeof fieldValue === 'string') {
           // The JSON family (json, jsonlogic, object, array). The editor always
@@ -880,6 +909,10 @@ export function SchemaForm({ schema, initialValue, onSubmit, formMode = 'edit', 
         }))
       }
       
+      for (const key of persistedFileFields) {
+        delete cleanedValue[key]
+      }
+
       // Only call onSubmit when validation passes (with cleaned data)
       onSubmit?.(cleanedValue)
     },
