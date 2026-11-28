@@ -1,17 +1,27 @@
 import Ajv from 'ajv';
 
 /**
- * Custom format validation for 'reference-polymorph' format.
- *
- * A value is `entity-name:id`. Empty string is valid so an optional field can
- * stay empty; required is a separate check.
+ * <table>:<key>. The table name follows valid_table_name of the Semantius backend
+ * (apps/_core/migrations/0130_dd_schema.once.sql): a lowercase letter or underscore, then
+ * lowercase letters, digits or underscores. A table name has no colon, so the key is
+ * everything after the first one: an integer, text, uuid or typeid key, which may itself
+ * contain colons but no whitespace.
  */
-const POLYMORPH_PATTERN = /^[A-Za-z_][A-Za-z0-9_-]*:.+$/;
+const REFERENCE_POLYMORPH = /^([a-z_][a-z0-9_]*):\S+$/;
 
-export function validateReferencePolymorphFormat(data: unknown): boolean {
-  if (typeof data !== 'string') return false;
-  if (data === '') return true;
-  return POLYMORPH_PATTERN.test(data);
+/**
+ * Custom format validation for 'reference-polymorph' format
+ * Validates the key of a record in one of several entities, written <table>:<key>
+ * (users:42, tickets:tkt_01h2x)
+ */
+export function validateReferencePolymorphFormat(data: any): boolean {
+  if (typeof data !== 'string') {
+    return false;
+  }
+  const match = REFERENCE_POLYMORPH.exec(data);
+  // Names ending in _ext are reserved in the backend for the table of an is_a or has_a
+  // entity's own fields, so no entity has one
+  return match !== null && !match[1].endsWith('_ext');
 }
 
 /**

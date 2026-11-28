@@ -17,8 +17,9 @@
  * whether an envelope exists: `hint` parsed as an object marks the error as
  * carrying the platform's format, and only then are `${name}` placeholders
  * converted to ICU. The CLASS decides which code is the key: the SQLSTATE
- * itself on classes 90 and 99 (the platform's own numbering — PostgreSQL
- * defines neither), else `hint.code` (the catalog number of an error whose
+ * itself on classes 90, 91 and 99 (the platform's own numbering — PostgreSQL
+ * defines none of them; 91 continues 90, which is full), else `hint.code`
+ * (the catalog number of an error whose
  * SQLSTATE is spoken for by the HTTP status mapping, `42501`, `42P01`), else
  * the SQLSTATE plus the constraint name where one can be parsed, else the
  * SQLSTATE, else the message itself — which is how a codeless gateway
@@ -117,8 +118,8 @@ function parseHint(raw: unknown): { parsed: boolean; hint?: string; values: Reco
 /**
  * The key, as segments — or `null` when the message itself is the key.
  *
- * The class is tested FIRST: on 90 and 99 the SQLSTATE already is the catalog
- * number, so a `hint.code` there is display detail, not a message id. A class
+ * The class is tested FIRST: on 90, 91 and 99 the SQLSTATE already is the
+ * catalog number, so a `hint.code` there is display detail, not a message id. A class
  * 99 key is scoped by the entity whose rule fired, which arrives in the
  * envelope — a client-side guess would be wrong for an RPC touching several
  * entities and for a cascade.
@@ -136,9 +137,13 @@ function keySegmentsOf(code: string | undefined, message: string, values: Record
   return null
 }
 
-/** Whether a SQLSTATE is one the platform numbers itself: class 90 or 99. */
+/**
+ * Whether a SQLSTATE is one the platform numbers itself: class 90, 91 or 99.
+ * Class 90 holds the blocks 900xx-909xx and is full, so the catalog continues
+ * in class 91 (910xx, attachable entities); 99 is custom, a rule author's.
+ */
 export function isCatalogClass(code: string): boolean {
-  return code.startsWith('90') || code.startsWith('99')
+  return code.startsWith('90') || code.startsWith('91') || code.startsWith('99')
 }
 
 /**
@@ -167,7 +172,7 @@ export function foreignKeyTables(message: string): { table: string; referencing:
  * ICU-compiled. Two kinds:
  *
  * - a plain server sentence: a SQLSTATE outside the platform's own classes.
- *   Class 90 and 99 keys are ICU templates like any code message.
+ *   Class 90, 91 and 99 keys are ICU templates like any code message.
  * - **model text**, every `module.*` key. `metadataText` passes no values and
  *   neither does any inline `t({ id: ['module', …], defaultMessage })` call
  *   site, so a metadata message can never have a real argument and every brace

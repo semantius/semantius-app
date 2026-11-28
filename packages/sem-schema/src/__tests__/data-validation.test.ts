@@ -126,6 +126,168 @@ describe('Data Validation Tests', () => {
     });
   });
 
+  // Rules every format gets: inputMode required rejects an empty, missing or null value;
+  // an optional, readonly, disabled or hidden field accepts an empty one
+  const describeInputModeRules = (format: string, valid: unknown) => {
+    const fieldWith = (props: Record<string, unknown>) => ({
+      type: 'object',
+      properties: { field: { format, ...props } }
+    });
+
+    it('should reject an empty, missing or null value when required', () => {
+      for (const data of [{ field: '' }, {}, { field: null }]) {
+        const result = validateData(data, fieldWith({ inputMode: 'required' }));
+        expect(result.valid).toBe(false);
+        expect(result.errors?.some((e) => e.keyword === 'inputMode')).toBe(true);
+      }
+    });
+
+    it('should report only "must not be empty" for an empty required value', () => {
+      const result = validateData({ field: '' }, fieldWith({ inputMode: 'required' }));
+      expect(result.errors).toHaveLength(1);
+      expect(result.errors?.[0]).toMatchObject({ keyword: 'inputMode', message: 'must not be empty', instancePath: '/field' });
+    });
+
+    it('should accept a non-empty value when required', () => {
+      expect(validateData({ field: valid }, fieldWith({ inputMode: 'required' })).valid).toBe(true);
+    });
+
+    it('should accept an empty value when not required', () => {
+      expect(validateData({ field: '' }, fieldWith({})).valid).toBe(true);
+      expect(validateData({ field: '' }, fieldWith({ inputMode: 'default' })).valid).toBe(true);
+    });
+
+    it.each(['readonly', 'disabled', 'hidden'])('should accept an empty and a valid value when %s', (inputMode) => {
+      expect(validateData({ field: '' }, fieldWith({ inputMode })).valid).toBe(true);
+      expect(validateData({ field: valid }, fieldWith({ inputMode })).valid).toBe(true);
+    });
+  };
+
+  describe('Format: markdown', () => {
+    it.each([
+      '# Title',
+      '**bold** and _italic_',
+      '- one\n- two\n\n1. first',
+      '[link](https://example.com) and `code`',
+      '<b>raw HTML is valid Markdown</b>',
+      'plain text',
+      ''
+    ])('should accept any string (%j)', (value) => {
+      expect(validateData(value, { format: 'markdown' }).valid).toBe(true);
+      expect(validateData(value, { type: 'string', format: 'markdown' }).valid).toBe(true);
+    });
+
+    it.each([1, true, { text: '# Notes' }, ['# Notes']])('should reject %j, which is not a string', (value) => {
+      const result = validateData(value, { format: 'markdown' });
+      expect(result.valid).toBe(false);
+      expect(result.errors?.[0]?.keyword).toBe('type');
+    });
+
+    describeInputModeRules('markdown', '# Notes');
+  });
+
+  describe('Format: byte', () => {
+    it.each(['', 'SGVsbG8=', 'aGk=', 'QUJD', 'a+/9'])('should accept base64 (%j)', (value) => {
+      expect(validateData(value, { format: 'byte' }).valid).toBe(true);
+    });
+
+    // The ajv-formats validator SemSchema replaces matched its regex per line, so these passed
+    it.each([
+      'not base64!\n',
+      'DROP TABLE users;\n',
+      'SGVsbG8=\n',
+      '\nSGVsbG8=',
+      'SGVs\nbG8=',
+      'SGVsbG8=\r\n',
+      'SGVsbG8=\nnot base64!'
+    ])('should reject %j, which has a line break', (value) => {
+      const result = validateData(value, { format: 'byte' });
+      expect(result.valid).toBe(false);
+      expect(result.errors?.[0]).toMatchObject({ keyword: 'format', message: 'must match format "byte"' });
+    });
+
+    it.each(['SGVsbG8', 'a-_9', '====', 'not base64!'])('should reject %j, which is not base64', (value) => {
+      expect(validateData(value, { format: 'byte' }).valid).toBe(false);
+    });
+  });
+
+  describe('Format: file', () => {
+    const metadata = { name: 'report.pdf', content_type: 'application/pdf', size: 52133, url: 'https://example.com/report.pdf' };
+    const messages = (data: unknown, schema: object = { format: 'file' }) =>
+      (validateData(data, schema).errors ?? []).map((e: any) => e.message);
+
+    it('should accept file metadata as a parsed JSON value', () => {
+      expect(validateData(metadata, { format: 'file' }).valid).toBe(true);
+      expect(validateData([metadata, { name: 'b.png', size: 10 }], { format: 'file' }).valid).toBe(true);
+      expect(validateData({}, { format: 'file' }).valid).toBe(true);
+    });
+
+    it('should accept file metadata as JSON text', () => {
+      expect(validateData(JSON.stringify(metadata), { format: 'file' }).valid).toBe(true);
+      expect(validateData('[{"name":"a.png"}]', { format: 'file' }).valid).toBe(true);
+    });
+
+    it('should infer every JSON type when no type is given, as json does', () => {
+      for (const value of [42, 1.5, true, null, '"report.pdf"', [], {}]) {
+        expect(validateData(value, { format: 'file' }).valid).toBe(true);
+      }
+    });
+
+    it('should apply a declared type', () => {
+      const result = validateData('{"name":"a.png"}', { type: 'object', format: 'file' });
+      expect(result.valid).toBe(false);
+      expect(result.errors?.[0]?.keyword).toBe('type');
+      expect(validateData(metadata, { type: 'object', format: 'file' }).valid).toBe(true);
+    });
+
+    it('should reject JSON text that does not parse, and explain why', () => {
+      for (const text of ['{"name":', 'report.pdf', '{name: "a.png"}']) {
+        const [message] = messages(text);
+        expect(message).toMatch(/^must be valid JSON: .+/);
+      }
+    });
+
+    it('should reject values that are not JSON, naming where they are', () => {
+      expect(messages({ ...metadata, size: NaN })).toEqual(['NaN is not valid JSON at /size']);
+      expect(messages({ ...metadata, uploaded_at: new Date(0) })).toEqual(['a Date instance is not valid JSON at /uploaded_at']);
+      expect(messages({ ...metadata, size: BigInt(1) })).toEqual(['a BigInt is not valid JSON at /size']);
+      expect(messages([metadata, undefined])).toEqual(['undefined is not valid JSON at /1']);
+    });
+
+    it('should report errors as file format errors on the property', () => {
+      const schema = { type: 'object', properties: { attachment: { format: 'file' } } };
+      const result = validateData({ attachment: { ...metadata, size: NaN } }, schema);
+      expect(result.valid).toBe(false);
+      expect(result.errors).toHaveLength(1);
+      expect(result.errors?.[0]).toMatchObject({
+        keyword: 'format',
+        instancePath: '/attachment',
+        params: { format: 'file', path: '/size' },
+        message: 'NaN is not valid JSON at /size'
+      });
+    });
+
+    it('should validate the same as json', () => {
+      const circular: any = { name: 'a.png' };
+      circular.self = circular;
+      const values = [metadata, JSON.stringify(metadata), '{"name":', 'report.pdf', '', 42, null, [1, , 3], { size: NaN }, { f: () => 1 }, new Map(), circular];
+      for (const value of values) {
+        expect(messages(value, { format: 'file' })).toEqual(messages(value, { format: 'json' }));
+      }
+    });
+
+    it.each(['default', 'required', 'readonly', 'disabled', 'hidden'])('should reject metadata that is not JSON when %s', (inputMode) => {
+      const schema = { type: 'object', properties: { field: { format: 'file', inputMode } } };
+      for (const value of [{ ...metadata, size: NaN }, '{"name":']) {
+        const result = validateData({ field: value }, schema);
+        expect(result.valid).toBe(false);
+        expect(result.errors?.[0]?.keyword).toBe('format');
+      }
+    });
+
+    describeInputModeRules('file', metadata);
+  });
+
   describe('Format: jsonata', () => {
     it('should validate jsonata strings', () => {
       const schema = { type: 'string', format: 'jsonata' };
@@ -332,7 +494,7 @@ describe('Data Validation Tests', () => {
 
       it('should reject an unknown $ variable', () => {
         expect(messages({ '==': [{ var: '$user' }, 1] })).toEqual([
-          'unknown variable "$user" (available: "$today", "$now", "$user_id", "$old", "$mode") at /==/0/var'
+          'unknown variable "$user" (available: "$today", "$now", "$user_id", "$role_ids", "$old", "$mode") at /==/0/var'
         ]);
       });
 
@@ -508,29 +670,99 @@ describe('Data Validation Tests', () => {
   });
 
   describe('Format: reference-polymorph', () => {
-    const schema = { type: 'string', format: 'reference-polymorph' };
-
-    it('should accept entity-name:id strings', () => {
-      expect(validateData('tasks:TASK-5', schema).valid).toBe(true);
-      expect(validateData('modules:1', schema).valid).toBe(true);
-      expect(validateData('entities:modules', schema).valid).toBe(true);
+    const format = 'reference-polymorph';
+    const fieldWith = (props: Record<string, unknown>) => ({
+      type: 'object',
+      properties: { target: { format, ...props } }
     });
 
-    it('should accept an empty string so an optional field can stay empty', () => {
-      expect(validateData('', schema).valid).toBe(true);
+    it.each([
+      'users:42',
+      'users:0',
+      'tickets:tkt_01h2x',
+      'orders:9f1c2e4a-1b2c-4d5e-8f90-123456789abc',
+      'order_lines2:Ab-9',
+      '_internal:1',
+      'context:1',
+      'ext_logs:1'
+    ])('should accept %j', (value) => {
+      expect(validateData(value, { format }).valid).toBe(true);
     });
 
-    it('should reject values that are not entity-name:id', () => {
-      expect(validateData('nope', schema).valid).toBe(false);
-      expect(validateData('tasks:', schema).valid).toBe(false);
-      expect(validateData(':TASK-5', schema).valid).toBe(false);
-      expect(validateData('1tasks:1', schema).valid).toBe(false);
-      expect(validateData(7, schema).valid).toBe(false);
+    it('should take everything after the first colon as the key', () => {
+      expect(validateData('users:a:b', { format }).valid).toBe(true);
     });
 
-    it('should infer type string when format is provided without type', () => {
-      expect(validateData('tasks:TASK-5', { format: 'reference-polymorph' }).valid).toBe(true);
-      expect(validateData(7, { format: 'reference-polymorph' }).valid).toBe(false);
+    it.each([
+      ['users', 'has no colon'],
+      ['42', 'has no table'],
+      [':42', 'has an empty table'],
+      ['users:', 'has an empty key'],
+      ['Users:1', 'has an uppercase table name'],
+      ['1users:1', 'has a table name starting with a digit'],
+      ['user-roles:1', 'has a hyphen in the table name'],
+      ['müller:1', 'has a non-ASCII table name'],
+      ['users :1', 'has whitespace before the colon'],
+      ['users: 1', 'has whitespace after the colon'],
+      ['users:1 2', 'has whitespace in the key'],
+      ['users:1\n', 'ends with a newline'],
+      ['customer_ext:1', 'names a reserved _ext table']
+    ])('should reject %j, which %s', (value) => {
+      const result = validateData(value, { format });
+      expect(result.valid).toBe(false);
+      expect(result.errors?.[0]).toMatchObject({ keyword: 'format', message: 'must match format "reference-polymorph"' });
+    });
+
+    it.each([42, true, null, { table: 'users', id: 42 }, ['users', 42]])('should reject %j, which is not a string', (value) => {
+      const result = validateData(value, { format });
+      expect(result.valid).toBe(false);
+      expect(result.errors?.[0]?.keyword).toBe('type');
+    });
+
+    it('should validate the same with an explicit type string', () => {
+      expect(validateData('users:42', { type: 'string', format }).valid).toBe(true);
+      expect(validateData('users', { type: 'string', format }).valid).toBe(false);
+    });
+
+    it('should reject an empty, missing or null value when required', () => {
+      const required = fieldWith({ inputMode: 'required' });
+      for (const data of [{ target: '' }, {}, { target: null }]) {
+        const result = validateData(data, required);
+        expect(result.valid).toBe(false);
+        expect(result.errors?.some((e) => e.keyword === 'inputMode')).toBe(true);
+      }
+    });
+
+    it('should report only "must not be empty" for an empty required value', () => {
+      const result = validateData({ target: '' }, fieldWith({ inputMode: 'required' }));
+      expect(result.errors).toHaveLength(1);
+      expect(result.errors?.[0]).toMatchObject({ keyword: 'inputMode', message: 'must not be empty', instancePath: '/target' });
+    });
+
+    it('should accept a valid value and reject a malformed one when required', () => {
+      expect(validateData({ target: 'users:42' }, fieldWith({ inputMode: 'required' })).valid).toBe(true);
+
+      const result = validateData({ target: 'users' }, fieldWith({ inputMode: 'required' }));
+      expect(result.valid).toBe(false);
+      expect(result.errors?.[0]?.keyword).toBe('format');
+    });
+
+    it('should accept an empty value and reject a malformed one when not required', () => {
+      expect(validateData({ target: '' }, fieldWith({})).valid).toBe(true);
+      expect(validateData({ target: '' }, fieldWith({ inputMode: 'default' })).valid).toBe(true);
+
+      const result = validateData({ target: 'users:' }, fieldWith({}));
+      expect(result.valid).toBe(false);
+      expect(result.errors?.[0]?.keyword).toBe('format');
+    });
+
+    it.each(['readonly', 'disabled', 'hidden'])('should accept an empty value and reject a malformed one when %s', (inputMode) => {
+      expect(validateData({ target: '' }, fieldWith({ inputMode })).valid).toBe(true);
+      expect(validateData({ target: 'users:42' }, fieldWith({ inputMode })).valid).toBe(true);
+
+      const result = validateData({ target: 'Users:42' }, fieldWith({ inputMode }));
+      expect(result.valid).toBe(false);
+      expect(result.errors?.[0]?.keyword).toBe('format');
     });
   });
 

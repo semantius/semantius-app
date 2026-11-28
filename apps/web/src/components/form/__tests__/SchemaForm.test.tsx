@@ -1518,7 +1518,7 @@ describe('strict format resolution', () => {
     try {
       render(
         <SchemaForm
-          schema={withProperty({ type: 'string', format: 'markdown' })}
+          schema={withProperty({ type: 'string', format: 'no-such-format' })}
           onSubmit={vi.fn()}
         />,
       )
@@ -1526,7 +1526,7 @@ describe('strict format resolution', () => {
       expect(input).toBeInTheDocument()
       expect(input).toHaveAttribute('type', 'text')
       expect(spy).toHaveBeenCalledWith(
-        'Shipper (ship_via) has the format "markdown", which is not supported.',
+        'Shipper (ship_via) has the format "no-such-format", which is not supported.',
       )
     } finally {
       spy.mockRestore()

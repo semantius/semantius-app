@@ -1,13 +1,16 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import { AppHarness, bootApp } from '@/test/appHarness'
-import { db } from '@/test/moduleFixture'
+import { db, deleteVitestModules, moduleFixture } from '@/test/moduleFixture'
+import { disableCollector } from '@/i18n/missing'
 import { testToken } from '@/test/session'
 import { callRpc } from '@/lib/apiClient'
 import type { EntityMetadata } from '@/types/metadata'
 import { InputReferencePolymorph } from '../InputReferencePolymorph'
 import { PolymorphLabelText } from '../PolymorphLabelText'
 import { FormHarness } from './harness'
+
+const FILE = 'InputReferencePolymorph.test.tsx'
 
 let modules: {
   idColumn: string
@@ -20,6 +23,8 @@ let modules: {
 
 beforeEach(async () => {
   await bootApp()
+  // The fixture's name must not reach the language index.
+  disableCollector()
   const metadata = await callRpc<EntityMetadata>('get_schema', { p_table_name: 'modules' }, testToken())
   const idColumn = metadata.table?.id_column
   const labelColumn = metadata.table?.label_column
@@ -28,10 +33,11 @@ beforeEach(async () => {
   if (!idColumn || !labelColumn || !moduleSlug || !tableName) {
     throw new Error('modules schema is missing id, label, or module slug')
   }
-  const res = await db(`/${tableName}?select=${idColumn},${labelColumn}&limit=1`)
+  const fixture = moduleFixture(FILE)
+  const res = await db(`/${tableName}`, { method: 'POST', body: JSON.stringify(fixture) })
   expect(res.ok).toBe(true)
   const [row] = (await res.json()) as Record<string, unknown>[]
-  if (!row) throw new Error('tenant has no modules row to resolve')
+  if (!row) throw new Error('could not create a modules row to resolve')
   modules = {
     idColumn,
     labelColumn,
@@ -40,6 +46,10 @@ beforeEach(async () => {
     id: String(row[idColumn]),
     label: String(row[labelColumn]),
   }
+})
+
+afterEach(async () => {
+  await deleteVitestModules()
 })
 
 function renderField(value: unknown, inputMode?: 'hidden' | 'required') {

@@ -119,6 +119,14 @@ export const controls: Record<FormatName, FormatEntry> = {
   icon: { control: InputIcon, width: 'm', gridColumn: true },
   rating: compact(InputNumber),
 
+  // Placeholders: these two are in the catalog, and each control is still to
+  // be specified. Each borrows the entry of the format its value is shaped like,
+  // so that it can be edited and saved without loss in the meantime. A file is
+  // metadata held as a JSON value (it validates the same as json); markdown is
+  // multi-line text. `reference-polymorph` has its own control in Relations.
+  file: jsonEditor,
+  markdown: { control: InputTextarea, width: 'w', gridColumn: true },
+
   // Date and time. All three are typed columns that reject an empty string.
   // A date or a time is one short value, so it takes a quarter like a number
   // and fills it; a date-time holds both and keeps half.

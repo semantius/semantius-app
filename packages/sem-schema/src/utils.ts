@@ -1,5 +1,5 @@
 import type { SchemaObject } from 'ajv';
-import { JSON_KEYWORD } from './keywords/json';
+import { JSON_KEYWORD, JSON_FORMATS } from './keywords/json';
 import { JSONLOGIC_KEYWORD } from './keywords/jsonlogic';
 import { enumEntryValue } from './keywords/enum';
 import vocabularySchema from './vocabulary.json';
@@ -167,7 +167,7 @@ export function validateSchemaStructure(schema: SchemaObject, path: string = '#'
  * When a schema has an enum but inputMode is not "required", this function adds "" to the enum
  * This allows empty strings to be valid for optional enum fields
  *
- * When a schema has format "json" or "jsonlogic", this function attaches the matching
+ * When a schema has format "json", "file" or "jsonlogic", this function attaches the matching
  * internal keyword, which validates the value whatever its JSON type (AJV only passes
  * strings to format validators; see keywords/json.ts and keywords/jsonlogic.ts)
  */
@@ -178,8 +178,8 @@ export function preprocessSchema(schema: SchemaObject): SchemaObject {
 
   const processed: SchemaObject = { ...schema };
 
-  if (processed.format === 'json') {
-    processed[JSON_KEYWORD] = true;
+  if (JSON_FORMATS.includes(processed.format as string)) {
+    processed[JSON_KEYWORD] = processed.format;
   } else if (processed.format === 'jsonlogic') {
     processed[JSONLOGIC_KEYWORD] = true;
   }

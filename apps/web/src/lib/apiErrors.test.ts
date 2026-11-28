@@ -19,6 +19,8 @@ const file: LocaleFile = {
     '23505.modules_module_slug_key': 'DIESER SLUG IST VERGEBEN',
     '99017.modules': '{field} BRAUCHT {min} ZEICHEN',
     '99017.modules.hint': 'KÜRZER: {field}',
+    '91007': '{table} PFLEGT DAS WÖRTERBUCH',
+    '91007.hint': 'ÄNDERE DIE ENTITÄT VON {table}',
     'missing authentication credentials': 'KEINE ANMELDUNG',
   },
 }
@@ -95,6 +97,57 @@ describe('renderError', () => {
       hint: JSON.stringify({ hint: 'x', field: 'module_slug' }),
     })
     expect(renderError(error, translate).message).toBe('module_slug must be at least {min} characters')
+  })
+
+  // Block 910xx (attachables) is SQLSTATE class 91: class 90 is full.
+  it('renders a class-91 platform error from its envelope', () => {
+    // The body of the 91007 a PATCH of a link entity's row answers.
+    const error = server({
+      code: '91007',
+      message: '${table} is a link entity the dictionary maintains',
+      details: null,
+      hint: JSON.stringify({ hint: 'Change the attachable entity it belongs to instead.', table: 'tasks_links' }),
+    })
+    expect(renderError(error, translate)).toEqual({
+      message: 'tasks_links is a link entity the dictionary maintains',
+      hint: 'Change the attachable entity it belongs to instead.',
+      details: undefined,
+    })
+  })
+
+  it('fills every placeholder of a class-91 message', () => {
+    const error = server({
+      code: '91004',
+      message:
+        'Entity name ${table} is ${length} bytes long: the name of an attachable entity fits only up to ${max} bytes',
+      hint: JSON.stringify({ table: 'purchase_order_line_items', length: 25, max: 22 }),
+    })
+    expect(renderError(error, translate).message).toBe(
+      'Entity name purchase_order_line_items is 25 bytes long: the name of an attachable entity fits only up to 22 bytes',
+    )
+  })
+
+  it('fills the hint template of a class-91 error', () => {
+    const error = server({
+      code: '91099',
+      message: 'Entity ${table} cannot do that',
+      hint: JSON.stringify({ hint: 'Change ${table} instead.', table: 'tasks' }),
+    })
+    expect(renderError(error, translate).hint).toBe('Change tasks instead.')
+  })
+
+  it('translates a class-91 error under its code, with its values', async () => {
+    const error = server({
+      code: '91007',
+      message: '${table} is a link entity the dictionary maintains',
+      hint: JSON.stringify({ hint: 'Change the attachable entity it belongs to instead.', table: 'tasks_links' }),
+    })
+    await activateLocale({ language: TEST_LANGUAGE, locale: TEST_LANGUAGE })
+    expect(renderError(error, translate)).toEqual({
+      message: 'tasks_links PFLEGT DAS WÖRTERBUCH',
+      hint: 'ÄNDERE DIE ENTITÄT VON tasks_links',
+      details: undefined,
+    })
   })
 
   it('renders a plain server sentence verbatim, and translated under its SQLSTATE key', async () => {

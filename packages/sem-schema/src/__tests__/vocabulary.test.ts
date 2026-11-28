@@ -44,7 +44,7 @@ describe('Vocabulary Definition Tests', () => {
       }
     });
 
-    it.each(['json', 'jsonlogic'])('should accept format: "%s" with every type', (format) => {
+    it.each(['json', 'file', 'jsonlogic'])('should accept format: "%s" with every type', (format) => {
       for (const type of ['string', 'integer', 'number', 'boolean', 'object', 'array', 'null']) {
         expect(validateSchema({ type, format }).valid).toBe(true);
       }
@@ -64,6 +64,25 @@ describe('Vocabulary Definition Tests', () => {
         expect(result.valid).toBe(false);
         expect(result.errors?.[0]?.message).toContain(`Format "${format}" is not compatible with type "${type}"`);
       }
+    });
+
+    it('should accept format: "reference-polymorph" with type "string" or no type', () => {
+      expect(validateSchema({ type: 'string', format: 'reference-polymorph' }).valid).toBe(true);
+      expect(validateSchema({ format: 'reference-polymorph' }).valid).toBe(true);
+    });
+
+    // Unlike reference and parent, the value always carries the table, so it is a string
+    // whatever the type of the key
+    it.each(['integer', 'number'])('should reject format: "reference-polymorph" with type "%s"', (type) => {
+      const result = validateSchema({ type, format: 'reference-polymorph' });
+      expect(result.valid).toBe(false);
+      expect(result.errors?.[0]?.message).toBe(`Format "reference-polymorph" is not compatible with type "${type}". Expected type "string"`);
+    });
+
+    it('should reject format: "reference-polymorph" with type "integer" in a nested property', () => {
+      const result = validateSchema({ type: 'object', properties: { target: { type: 'integer', format: 'reference-polymorph' } } });
+      expect(result.valid).toBe(false);
+      expect(result.errors?.[0]).toMatchObject({ schemaPath: '#/properties/target', keyword: 'format' });
     });
 
     it('should reject format: "int32" with type "string"', () => {
@@ -605,6 +624,28 @@ describe('Vocabulary Definition Tests', () => {
       const result = validateSchema(schema);
       expect(result.valid).toBe(true);
       expect(result.errors).toBeNull();
+    });
+
+    it.each(['file', 'markdown'])('should accept schema with format: %s, with type string or no type', (format) => {
+      for (const schema of [{ type: 'string', format }, { format }]) {
+        const result = validateSchema(schema);
+        expect(result.valid).toBe(true);
+        expect(result.errors).toBeNull();
+      }
+    });
+
+    it('should reject format: markdown with type "integer" in a nested property', () => {
+      const result = validateSchema({ type: 'object', properties: { field: { type: 'integer', format: 'markdown' } } });
+      expect(result.valid).toBe(false);
+      expect(result.errors?.[0]).toMatchObject({
+        schemaPath: '#/properties/field',
+        message: 'Format "markdown" is not compatible with type "integer". Expected type "string"'
+      });
+    });
+
+    it('should accept format: file with a type list in a nested property, as json does', () => {
+      const schema = { type: 'object', properties: { attachment: { type: ['object', 'array', 'null'], format: 'file' } } };
+      expect(validateSchema(schema).valid).toBe(true);
     });
 
     it('should accept schema with format: binary', () => {
