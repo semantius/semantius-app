@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { InputFileMeta } from '../InputFileMeta'
@@ -24,6 +24,32 @@ describe('InputFileMeta', () => {
     renderFile({ defaultValues: { attachment: {} } })
     expect(screen.getByText('No file')).toBeInTheDocument()
     expect(document.querySelector('input[type="file"]')).not.toBeNull()
+  })
+
+  it('opens the picker when the empty field is clicked, not only the icon', async () => {
+    const user = userEvent.setup()
+    const { container } = renderFile({ defaultValues: { attachment: {} } })
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement
+    const spy = vi.spyOn(input, 'click')
+
+    await user.click(screen.getByText('No file'))
+
+    expect(spy).toHaveBeenCalled()
+  })
+
+  it('does not open the picker from the name once a file is shown', async () => {
+    const user = userEvent.setup()
+    const { container } = renderFile({
+      defaultValues: {
+        attachment: { file_name: 'report.pdf', content_type: 'application/pdf', size: 52133 },
+      },
+    })
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement
+    const spy = vi.spyOn(input, 'click')
+
+    await user.click(screen.getByText('report.pdf'))
+
+    expect(spy).not.toHaveBeenCalled()
   })
 
   it('shows the file name after a file is chosen, and keeps the picker', async () => {

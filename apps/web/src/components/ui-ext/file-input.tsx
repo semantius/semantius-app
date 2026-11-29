@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { Download, Trash2, Upload, X } from 'lucide-react'
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupText } from '@/components/ui/input-group'
+import { cn } from '@/lib/utils'
 import { formatByteSize } from '@/lib/number-format'
 import { useFormattingLocale, useT } from '@/i18n'
 
@@ -75,9 +76,24 @@ export function FileInput({
   // Catalog `file` holds the name in form JSON, not as bytes in this control.
   const hasPendingName = Boolean(displayText)
   const canClear = !required && !locked && (hasBytes || hasPendingName)
+  // Empty and editable: the whole pill opens the picker, not just the icon.
+  // Once a name or bytes are shown, only the icon (and Clear) should fire.
+  const openOnSurfaceClick = !locked && !hasBytes && !hasPendingName
+
+  function openPicker() {
+    fileRef.current?.click()
+  }
 
   return (
-    <InputGroup data-invalid={invalid || undefined} data-disabled={locked || undefined}>
+    <InputGroup
+      data-invalid={invalid || undefined}
+      data-disabled={locked || undefined}
+      className={openOnSurfaceClick ? 'cursor-pointer [&_[data-slot=input-group-addon]]:cursor-pointer' : undefined}
+      onClick={openOnSurfaceClick ? (event) => {
+        if ((event.target as HTMLElement).closest('button, a')) return
+        openPicker()
+      } : undefined}
+    >
       <InputGroupAddon align="inline-start">
         <input
           ref={fileRef}
@@ -100,7 +116,7 @@ export function FileInput({
           aria-labelledby={labelledBy ? `${labelledBy} ${id}-upload` : undefined}
           aria-describedby={describedBy}
           aria-invalid={invalid || undefined}
-          onClick={() => fileRef.current?.click()}
+          onClick={openPicker}
         >
           <Upload aria-hidden="true" />
           <span id={`${id}-upload`} className="sr-only">
@@ -114,7 +130,7 @@ export function FileInput({
       <InputGroupText
         aria-live="polite"
         title={displayText || undefined}
-        className="min-w-0 flex-1 truncate px-1"
+        className={cn('min-w-0 flex-1 truncate px-1', openOnSurfaceClick && 'cursor-pointer')}
       >
         {displayText
           || (hasBytes && bytes ? formatByteSize(bytes.length, locale) : t('No file'))}
