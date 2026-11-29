@@ -888,17 +888,23 @@ export function DataTableView({
           if (property.enum && Array.isArray(property.enum)) {
             // The variant keeps comparing the RAW value — it is data, and a
             // translated badge must not change color with the language. Only
-            // the displayed text goes through the label override, and the "no
-            // value at all" case is a word of ours, so it stays a message.
+            // the displayed text goes through the label override.
+            // The label is the enum entry's label, or the raw value when no
+            // entry matches. '' goes through the same lookup, since an enum
+            // may label it (fields.ctype calls it "Regular field"). An empty
+            // label leaves the cell empty: a pill around nothing reads as a
+            // value.
             // A schema `color` paints the badge background and wins over these
             // fallbacks; `icon` sits to the left of the label.
             const sv = String(value || '')
             const entry = enumEntry(property, sv)
+            const label = enumLabel(property, sv)
+            if (!label) return null
             return (
               <EnumBadge
                 icon={entry?.icon}
                 color={entry?.color}
-                label={sv ? enumLabel(property, sv) : t('Unknown')}
+                label={label}
                 variant={sv === 'active' ? 'default' : sv === 'inactive' ? 'secondary' : 'outline'}
               />
             )
