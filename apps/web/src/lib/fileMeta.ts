@@ -6,9 +6,9 @@
  * `{ content, file_name?, content_type?, size }`. `content` is write-only
  * base64 — the bytes live in another table, so a response never includes it.
  * A persisted value is therefore metadata without `content`; the form shows
- * the name and must not post the object back, because that would look like a
- * new upload with no bytes. Replacing or clearing a stored file is a later
- * task; this module only has to tell those three states apart.
+ * the name and must not post the object back unless the user clears it to
+ * `{}` or picks a new file. This module only has to tell those three states
+ * apart.
  */
 
 import { bytesToBase64 } from './fileEncoding'

@@ -123,8 +123,8 @@ export const controls: Record<FormatName, FormatEntry> = {
   // A file is metadata held as a JSON value (it validates the same as json),
   // but it is chosen with a picker, not edited as JSON text. Empty is `{}`; a
   // chosen file is posted with write-only base64 `content`. A persisted value
-  // shows its `file_name` in the grid and the form, and is not posted back.
-  // Replacing or clearing a stored file is a later task.
+  // shows its `file_name`; Clear posts `{}`; picking another file posts new
+  // content. An untouched persisted object is not posted back.
   file: { control: InputFileMeta, width: 'm', gridColumn: true },
 
   // Placeholder: markdown is in the catalog and still to be specified. It

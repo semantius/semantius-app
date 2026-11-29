@@ -82,15 +82,31 @@ describe('InputFileMeta', () => {
     expect(screen.queryByText('note.txt')).not.toBeInTheDocument()
   })
 
-  it('shows the persisted file name and does not offer a picker', () => {
+  it('shows the persisted file name, the picker, and Clear selection', () => {
     renderFile({
       defaultValues: {
         attachment: { file_name: 'report.pdf', content_type: 'application/pdf', size: 52133 },
       },
     })
-    expect(screen.getByDisplayValue('report.pdf')).toBeInTheDocument()
-    expect(document.querySelector('input[type="file"]')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Choose a file' })).not.toBeInTheDocument()
+    expect(screen.getByText('report.pdf')).toBeInTheDocument()
+    expect(document.querySelector('input[type="file"]')).not.toBeNull()
+    expect(screen.getByRole('button', { name: 'Clear selection' })).toBeInTheDocument()
+  })
+
+  it('clears a persisted file back to empty JSON', async () => {
+    const user = userEvent.setup()
+    renderFile({
+      defaultValues: {
+        attachment: { file_name: 'report.pdf', content_type: 'application/pdf', size: 52133 },
+      },
+    })
+
+    await user.click(screen.getByRole('button', { name: 'Clear selection' }))
+
+    await waitFor(() => expect(screen.getByText('No file')).toBeInTheDocument())
+    expect(screen.queryByText('report.pdf')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Clear selection' })).not.toBeInTheDocument()
+    expect(document.querySelector('input[type="file"]')).not.toBeNull()
   })
 
   it('refuses a file over the cap and keeps the picker', async () => {

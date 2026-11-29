@@ -6,7 +6,6 @@ import {
   fileMetaFromFile,
   fileMetaName,
   isEmptyFileMeta,
-  isPersistedFileMeta,
   parseFileMeta,
 } from '@/lib/fileMeta'
 import { formatByteSize } from '@/lib/number-format'
@@ -25,9 +24,9 @@ import { describedBy, labelId } from './fieldAria'
  * content_type, size }` into the field — `content` is write-only base64 —
  * and the picker stays so a wrong choice can be replaced before save. An X
  * (the same "Clear selection" as a lookup) sets the value back to `{}`, which
- * SchemaForm submits. A value that already has a name and no content is
- * persisted: the name is shown and the picker is not, because replacing a
- * stored file is a later task. SchemaForm omits that persisted object on submit.
+ * SchemaForm submits, including when the name already comes from a persisted
+ * record. SchemaForm still omits an untouched persisted object, because posting
+ * metadata without `content` would look like a new upload with no bytes.
  */
 export function InputFileMeta({
   name,
@@ -52,7 +51,6 @@ export function InputFileMeta({
         const error = sizeError ?? field.state.meta.errors?.[0]
         const meta = parseFileMeta(field.state.value)
         const empty = isEmptyFileMeta(field.state.value)
-        const persisted = isPersistedFileMeta(field.state.value)
         const displayName = fileMetaName(meta, label || name)
 
         async function handleSelect(file: File) {
@@ -83,7 +81,7 @@ export function InputFileMeta({
         return (
           <div className="pt-2 space-y-1">
             <FormLabel htmlFor={name} label={label} description={description} required={required} error={!!error} />
-            {!persisted && !locked ? (
+            {!locked ? (
               <FileInput
                 id={name}
                 downloadName={label || name}

@@ -66,13 +66,37 @@ describe('SchemaForm file format', () => {
       />,
     )
 
-    expect(screen.getByDisplayValue('report.pdf')).toBeInTheDocument()
+    expect(screen.getByText('report.pdf')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /submit/i }))
 
     await waitFor(() => {
       expect(onSubmit).toHaveBeenCalledWith({ title: 'Existing' })
     })
     expect(onSubmit.mock.calls[0][0]).not.toHaveProperty('attachment')
+  })
+
+  it('submits empty JSON after a persisted file is cleared', async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn()
+    render(
+      <SchemaForm
+        schema={schema}
+        initialValue={{
+          title: 'Existing',
+          attachment: { file_name: 'report.pdf', content_type: 'application/pdf', size: 52133 },
+        }}
+        onSubmit={onSubmit}
+      />,
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Clear selection' }))
+    await waitFor(() => expect(screen.getByText('No file')).toBeInTheDocument())
+
+    await user.click(screen.getByRole('button', { name: /submit/i }))
+
+    await waitFor(() => {
+      expect(onSubmit).toHaveBeenCalledWith({ title: 'Existing', attachment: {} })
+    })
   })
 
   it('submits empty JSON after a chosen file is cleared', async () => {
