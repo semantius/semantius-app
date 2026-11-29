@@ -16,9 +16,10 @@ interface DataFormPageProps {
   formMode?: 'edit' | 'create' | 'view'
   formId?: string
   onBeforeSubmit?: (submitter: Element | null) => void
+  onAfterSubmit?: () => void
 }
 
-export function DataFormPage({ schema, recordId, onClose, formMode, formId, onBeforeSubmit }: DataFormPageProps) {
+export function DataFormPage({ schema, recordId, onClose, formMode, formId, onBeforeSubmit, onAfterSubmit }: DataFormPageProps) {
   const t = useT()
   const tableName = schema.table?.table_name
   const idColumn = schema.table?.id_column
@@ -110,7 +111,9 @@ export function DataFormPage({ schema, recordId, onClose, formMode, formId, onBe
       onClose?.(created)
     } catch (error) {
       console.error('Failed to save record:', error)
-      // Error is handled by the mutation hooks and displayed in the form
+      // Error is handled by the mutation hooks and displayed in the form.
+      // Re-throw so SchemaForm does not fire onAfterSubmit for a failed save.
+      throw error
     }
   }
 
@@ -161,6 +164,7 @@ export function DataFormPage({ schema, recordId, onClose, formMode, formId, onBe
     <SchemaForm
       id={formId}
       onBeforeSubmit={onBeforeSubmit}
+      onAfterSubmit={onAfterSubmit}
       schema={schema}
       initialValue={effectiveInitialValue}
       onSubmit={handleSubmit}

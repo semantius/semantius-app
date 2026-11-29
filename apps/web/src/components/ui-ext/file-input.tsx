@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { Download, Trash2, Upload, X } from 'lucide-react'
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupText } from '@/components/ui/input-group'
+import { FileDownloadButton } from '@/components/ui-ext/file-download'
 import { cn } from '@/lib/utils'
 import { formatByteSize } from '@/lib/number-format'
 import { useFormattingLocale, useT } from '@/i18n'
+import type { FileMeta } from '@/lib/fileMeta'
+import { fileDownloadTarget } from '@/lib/fileUrl'
 
 export interface FileInputProps {
   /** Id of the control that the field's `<FormLabel htmlFor>` points at. */
@@ -16,6 +19,13 @@ export interface FileInputProps {
    * the bytes are held in this control (they are not — they are form JSON).
    */
   displayText?: string
+  /**
+   * Persisted catalog `file` metadata. When it names `entity` / `id` / `field`,
+   * a download control is shown left of the name and asks `get_file_url` on
+   * each click. A just-chosen file (bytes in this control) uses a blob URL
+   * instead.
+   */
+  fileMeta?: FileMeta
   /** Name to offer the download as. */
   downloadName: string
   disabled?: boolean
@@ -45,6 +55,7 @@ export function FileInput({
   id,
   bytes,
   displayText,
+  fileMeta,
   downloadName,
   disabled,
   readOnly,
@@ -76,6 +87,7 @@ export function FileInput({
   // Catalog `file` holds the name in form JSON, not as bytes in this control.
   const hasPendingName = Boolean(displayText)
   const canClear = !required && !locked && (hasBytes || hasPendingName)
+  const persistedDownload = !href && fileDownloadTarget(fileMeta)
   // Empty and editable: the whole pill opens the picker, not just the icon.
   // Once a name or bytes are shown, only the icon (and Clear) should fire.
   const openOnSurfaceClick = !locked && !hasBytes && !hasPendingName
@@ -126,32 +138,40 @@ export function FileInput({
       </InputGroupAddon>
 
       {/* The only place the field's contents are described, so it announces on
-          its own when a file is chosen or cleared. */}
+          its own when a file is chosen or cleared. Download sits left of the
+          name: a blob URL for bytes held here, otherwise get_file_url. */}
       <InputGroupText
         aria-live="polite"
         title={displayText || undefined}
-        className={cn('min-w-0 flex-1 truncate px-1', openOnSurfaceClick && 'cursor-pointer')}
+        className={cn('min-w-0 flex-1 gap-1 px-1', openOnSurfaceClick && 'cursor-pointer')}
       >
-        {displayText
-          || (hasBytes && bytes ? formatByteSize(bytes.length, locale) : t('No file'))}
-      </InputGroupText>
-
-      <InputGroupAddon align="inline-end">
         {href && (
           <a
             href={href}
             download={downloadName}
             onClick={(e) => e.stopPropagation()}
-            className="flex size-6 items-center justify-center rounded-xl hover:bg-accent [&>svg]:size-3.5"
+            className="flex size-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground [&>svg]:h-3 [&>svg]:w-3"
           >
             <Download aria-hidden="true" />
             <span className="sr-only">{t('Download the file')}</span>
           </a>
         )}
+        {persistedDownload && fileMeta && <FileDownloadButton meta={fileMeta} />}
+        <span className="min-w-0 truncate">
+          {displayText
+            || (hasBytes && bytes ? formatByteSize(bytes.length, locale) : t('No file'))}
+        </span>
+      </InputGroupText>
+
+      <InputGroupAddon align="inline-end">
         {canClear && (
-          <InputGroupButton
-            size="icon-xs"
+          // Same size and hover/focus reveal as a reference field's Clear
+          // (api-select): size-6 box, 12px X, invisible until the group is
+          // hovered, focused, or this button itself is focused.
+          <button
+            type="button"
             aria-label={hasPendingName ? t('Clear selection') : t('Remove the file')}
+            className="flex size-6 shrink-0 items-center justify-center rounded-sm opacity-0 transition-opacity focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring group-hover/input-group:opacity-100 group-focus-within/input-group:opacity-100"
             onClick={() => {
               onClear()
               // Focus would otherwise land on <body>: this button unmounts with
@@ -159,8 +179,10 @@ export function FileInput({
               uploadRef.current?.focus()
             }}
           >
-            {hasPendingName ? <X aria-hidden="true" /> : <Trash2 aria-hidden="true" />}
-          </InputGroupButton>
+            {hasPendingName
+              ? <X className="opacity-50 hover:opacity-100 h-3 w-3" aria-hidden="true" />
+              : <Trash2 className="opacity-50 hover:opacity-100 h-3 w-3" aria-hidden="true" />}
+          </button>
         )}
       </InputGroupAddon>
     </InputGroup>

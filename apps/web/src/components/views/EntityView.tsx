@@ -40,6 +40,11 @@ export interface EntityViewCustomization {
    * child-button bookkeeping, which it cannot replace.
    */
   onBeforeSubmit?: (submitter: Element | null) => void
+  /**
+   * Runs after a valid record form submit has been saved. SchemaForm awaits
+   * `onSubmit` and then calls this, so a failed mutation does not fire it.
+   */
+  onAfterSubmit?: () => void
 }
 
 /** Minimal shape of a get_schema response needed for parent breadcrumb */
@@ -73,6 +78,7 @@ function StandaloneFormView({
   parentRecordLabel,
   parentRecordPath,
   onBeforeSubmit,
+  onAfterSubmit,
 }: {
   metadata: EntityViewProps['metadata']
   recordId: string | null
@@ -84,6 +90,7 @@ function StandaloneFormView({
   parentRecordLabel?: string
   parentRecordPath?: string
   onBeforeSubmit?: EntityViewCustomization['onBeforeSubmit']
+  onAfterSubmit?: EntityViewCustomization['onAfterSubmit']
 }) {
   const t = useT()
   const navigate = useNavigate()
@@ -205,12 +212,13 @@ function StandaloneFormView({
         formMode={recordId ? (canEdit ? 'edit' : 'view') : 'create'}
         formId={FORM_ID}
         onBeforeSubmit={handleBeforeSubmit}
+        onAfterSubmit={onAfterSubmit}
       />
     </div>
   )
 }
 
-export function EntityView({ moduleId: _moduleId, table_name: _table_name, recordId: _recordId, metadata, getRowMenuItems, renderDeleteConfirmation, onBeforeSubmit }: EntityViewProps & EntityViewCustomization) {
+export function EntityView({ moduleId: _moduleId, table_name: _table_name, recordId: _recordId, metadata, getRowMenuItems, renderDeleteConfirmation, onBeforeSubmit, onAfterSubmit }: EntityViewProps & EntityViewCustomization) {
   const t = useT()
   const navigate = useNavigate()
   const router = useRouter()
@@ -340,7 +348,7 @@ export function EntityView({ moduleId: _moduleId, table_name: _table_name, recor
   )
 
   const excludeColumns = useMemo(
-    () => ['created_at', 'updated_at', ...(pfColumn ? [pfColumn] : [])],
+    () => (pfColumn ? [pfColumn] : []),
     [pfColumn],
   )
 
@@ -404,6 +412,7 @@ export function EntityView({ moduleId: _moduleId, table_name: _table_name, recor
         parentRecordLabel={parentRecordLabel}
         parentRecordPath={parentRecordPath}
         onBeforeSubmit={onBeforeSubmit}
+        onAfterSubmit={onAfterSubmit}
       />
     )
   }
@@ -591,6 +600,7 @@ export function EntityView({ moduleId: _moduleId, table_name: _table_name, recor
               formMode={isCreateMode ? 'create' : (isEditMode ? 'edit' : (canEdit ? 'edit' : 'view'))}
               formId={OVERLAY_FORM_ID}
               onBeforeSubmit={handleOverlayBeforeSubmit}
+              onAfterSubmit={onAfterSubmit}
             />
           </div>
         </SheetContent>
@@ -615,6 +625,7 @@ export function EntityView({ moduleId: _moduleId, table_name: _table_name, recor
             formMode={isCreateMode ? 'create' : (canEdit ? 'edit' : 'view')}
             formId={OVERLAY_FORM_ID}
             onBeforeSubmit={handleOverlayBeforeSubmit}
+            onAfterSubmit={onAfterSubmit}
           />
         </DialogContent>
       </Dialog>

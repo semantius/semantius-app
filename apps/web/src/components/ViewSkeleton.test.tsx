@@ -45,6 +45,10 @@ describe('ViewSkeleton', () => {
         _label: { type: 'string', format: 'text', ctype: '_label' },
         owner_id_label: { type: 'string', format: 'text', ctype: 'fk_label' },
         created_at: { type: 'string', format: 'date-time' },
+        created_by: { type: 'string', format: 'text' },
+        updated_by: { type: 'string', format: 'text' },
+        // Shown: of the four audit fields, only updated_at is a grid column.
+        updated_at: { type: 'string', format: 'date-time' },
         // Skipped because the registry entry says `gridColumn: false`, which is
         // the same list the grid itself reads.
         notes: { type: 'string', format: 'html' },
@@ -53,9 +57,9 @@ describe('ViewSkeleton', () => {
 
     const { container } = render(<ViewSkeleton metadata={metadata} />)
 
-    // 3 kept columns (id, name, status) × (1 header + 8 body rows).
-    // created_at is skipped by the audit-column rule, not the format rule.
-    expect(skeletons(container)).toHaveLength(3 * 9 + TRIM_SKELETONS)
+    // 4 kept columns (id, name, status, updated_at) × (1 header + 8 body rows).
+    // created_at / created_by / updated_by are skipped by the audit-column rule.
+    expect(skeletons(container)).toHaveLength(4 * 9 + TRIM_SKELETONS)
   })
 
   it('caps the column count so a wide entity does not overflow the row', () => {

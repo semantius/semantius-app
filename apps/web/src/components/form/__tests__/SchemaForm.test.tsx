@@ -241,6 +241,81 @@ describe('SchemaForm', () => {
         )
       })
     })
+
+    it('calls onAfterSubmit after a valid onSubmit settles', async () => {
+      const user = userEvent.setup()
+      const onSubmit = vi.fn()
+      const onAfterSubmit = vi.fn()
+      render(<SchemaForm schema={basicSchema} onSubmit={onSubmit} onAfterSubmit={onAfterSubmit} />)
+
+      await user.type(screen.getByLabelText(/name/i), 'John Doe')
+      await user.type(screen.getByLabelText(/email/i), 'john@example.com')
+      await user.click(screen.getByRole('button', { name: /submit/i }))
+
+      await waitFor(() => expect(onAfterSubmit).toHaveBeenCalledTimes(1))
+      expect(onSubmit).toHaveBeenCalled()
+    })
+
+    it('does not call onAfterSubmit when validation fails', async () => {
+      const user = userEvent.setup()
+      const onAfterSubmit = vi.fn()
+      render(<SchemaForm schema={basicSchema} onSubmit={vi.fn()} onAfterSubmit={onAfterSubmit} />)
+
+      await user.click(screen.getByRole('button', { name: /submit/i }))
+      await waitFor(() => expect(screen.getAllByText(/must not be empty/i).length).toBeGreaterThan(0))
+      expect(onAfterSubmit).not.toHaveBeenCalled()
+    })
+
+    it('does not call onAfterSubmit when onSubmit throws', async () => {
+      const user = userEvent.setup()
+      const onAfterSubmit = vi.fn()
+      render(
+        <SchemaForm
+          schema={basicSchema}
+          onSubmit={() => {
+            throw new Error('save failed')
+          }}
+          onAfterSubmit={onAfterSubmit}
+        />,
+      )
+
+      await user.type(screen.getByLabelText(/name/i), 'John Doe')
+      await user.type(screen.getByLabelText(/email/i), 'john@example.com')
+      await user.click(screen.getByRole('button', { name: /submit/i }))
+
+      await waitFor(() => expect(screen.getByRole('button', { name: /submit/i })).toBeEnabled())
+      expect(onAfterSubmit).not.toHaveBeenCalled()
+    })
+
+    it('waits for an async onSubmit before calling onAfterSubmit', async () => {
+      const user = userEvent.setup()
+      let finish: () => void
+      const pending = new Promise<void>((resolve) => {
+        finish = resolve
+      })
+      const order: string[] = []
+      render(
+        <SchemaForm
+          schema={basicSchema}
+          onSubmit={async () => {
+            order.push('submit')
+            await pending
+            order.push('submitted')
+          }}
+          onAfterSubmit={() => {
+            order.push('after')
+          }}
+        />,
+      )
+
+      await user.type(screen.getByLabelText(/name/i), 'John Doe')
+      await user.type(screen.getByLabelText(/email/i), 'john@example.com')
+      await user.click(screen.getByRole('button', { name: /submit/i }))
+
+      await waitFor(() => expect(order).toEqual(['submit']))
+      finish!()
+      await waitFor(() => expect(order).toEqual(['submit', 'submitted', 'after']))
+    })
   })
 
   describe('Default Values', () => {

@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { FileInput } from '@/components/ui-ext/file-input'
-import { InputGroup, InputGroupInput } from '@/components/ui/input-group'
+import { FileDownloadButton } from '@/components/ui-ext/file-download'
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
+import { fileDownloadTarget } from '@/lib/fileUrl'
 import { MAX_FILE_BYTES } from '@/lib/fileEncoding'
 import {
   fileMetaFromFile,
@@ -86,6 +88,7 @@ export function InputFileMeta({
                 id={name}
                 downloadName={label || name}
                 displayText={empty ? undefined : displayName}
+                fileMeta={meta}
                 disabled={disabled}
                 readOnly={readonly}
                 required={required}
@@ -97,6 +100,11 @@ export function InputFileMeta({
               />
             ) : (
               <InputGroup data-invalid={error ? true : undefined} data-disabled={locked || undefined}>
+                {meta && fileDownloadTarget(meta) && (
+                  <InputGroupAddon align="inline-start">
+                    <FileDownloadButton meta={meta} />
+                  </InputGroupAddon>
+                )}
                 <InputGroupInput
                   id={name}
                   readOnly

@@ -22,6 +22,14 @@ export interface FileMeta {
   content_type?: string
   /** Byte count. The database overwrites whatever the client sends. */
   size?: number
+  /**
+   * Storage identity of a persisted file. `get_file_url` needs all three;
+   * a just-chosen file does not have them yet.
+   */
+  id?: string
+  field?: string
+  entity?: string
+  sha256?: string
 }
 
 /** Coerce a form or API value into metadata, or `undefined` if it is not an object. */
