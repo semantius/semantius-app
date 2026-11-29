@@ -2,8 +2,11 @@ import { useState, useCallback, useEffect, useMemo } from 'react'
 import CodeMirror from '@uiw/react-codemirror'
 import { json } from '@codemirror/lang-json'
 import { SchemaForm, type FormMode } from '@/components/form'
+import { AttachablesPanel } from './AttachablesPanel'
+import { attachablesForForm } from './attachables'
 import { generateDefaultValue } from './formDefaults'
 import type { SchemaObject } from 'ajv'
+import type { Attachable } from '@/types/metadata'
 import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels'
 import { validateSchema } from 'sem-schema'
 import {
@@ -44,6 +47,14 @@ const defaultData = `{
   "email": "john@example.com",
   "age": 30
 }`
+
+function playgroundAttachables(formMode: FormMode, schema: SchemaObject) {
+  const shown = attachablesForForm(
+    formMode,
+    (schema as { attachables?: Attachable[] }).attachables,
+  )
+  return shown.length > 0 ? <AttachablesPanel attachables={shown} /> : undefined
+}
 
 interface FormPlaygroundProps {
   initialSchema?: string
@@ -209,7 +220,7 @@ export function FormPlayground({ initialSchema }: FormPlaygroundProps) {
                   initialValue={data}
                   onSubmit={handleFormSubmit}
                   formMode={formMode}
-                  attachables={<div data-slot="attachables" className="attachables-placeholder" />}
+                  attachables={playgroundAttachables(formMode, schema)}
                 />
               ) : (
                 <div className="text-muted-foreground text-sm">

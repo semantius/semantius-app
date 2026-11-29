@@ -2,6 +2,8 @@ import { useSearch } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import { useTable } from '@/hooks/useTable'
 import { useCreateRecord, useUpdateRecord } from '@/hooks/useTableMutations'
+import { AttachablesPanel } from '@/components/form/AttachablesPanel'
+import { attachablesForForm } from '@/components/form/attachables'
 import { SchemaForm } from '@/components/form/SchemaForm'
 import { ApiErrorDisplay } from '@/components/ApiErrorDisplay'
 import { Loader2 } from 'lucide-react'
@@ -160,6 +162,8 @@ export function DataFormPage({ schema, recordId, onClose, formMode, formId, onBe
     <ApiErrorDisplay error={updateRecord.error} title={t('Error updating record')} />
   ) : null
 
+  const panelAttachables = attachablesForForm(resolvedFormMode, schema.attachables)
+
   return (
     <SchemaForm
       id={formId}
@@ -171,7 +175,9 @@ export function DataFormPage({ schema, recordId, onClose, formMode, formId, onBe
       formMode={resolvedFormMode}
       parentField={parentField}
       footerContent={mutationError}
-      attachables={<div data-slot="attachables" className="attachables-placeholder" />}
+      attachables={
+        panelAttachables.length > 0 ? <AttachablesPanel attachables={panelAttachables} /> : undefined
+      }
     />
   )
 }

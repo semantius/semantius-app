@@ -47,6 +47,16 @@ describe('SchemaForm attachables', () => {
     expect(screen.queryByRole('complementary', { name: 'Attachables' })).toBeNull()
   })
 
+  it('is absent on an add-record form even when the slot is passed', () => {
+    render(
+      <div style={{ width: 800 }}>
+        <SchemaForm schema={SCHEMA} formMode="create" attachables={PLACEHOLDER} />
+      </div>,
+    )
+    expect(screen.queryByRole('complementary', { name: 'Attachables' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Submit' })).toBeTruthy()
+  })
+
   it('is labeled Attachables and is 380px tall', () => {
     render(
       <div style={{ width: 800 }}>
