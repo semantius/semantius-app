@@ -209,6 +209,7 @@ export function FormPlayground({ initialSchema }: FormPlaygroundProps) {
                   initialValue={data}
                   onSubmit={handleFormSubmit}
                   formMode={formMode}
+                  attachables={<div data-slot="attachables" className="attachables-placeholder" />}
                 />
               ) : (
                 <div className="text-muted-foreground text-sm">

@@ -171,6 +171,7 @@ export function DataFormPage({ schema, recordId, onClose, formMode, formId, onBe
       formMode={resolvedFormMode}
       parentField={parentField}
       footerContent={mutationError}
+      attachables={<div data-slot="attachables" className="attachables-placeholder" />}
     />
   )
 }

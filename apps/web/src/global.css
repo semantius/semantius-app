@@ -396,10 +396,9 @@
   }
 }
 
-/* Attachables sit to the right of the form when leftover width is at least
-   380px (form cap 1250px + 1.5rem gap + 380px). Otherwise they wrap below
-   and take the full width of this container. The placeholder is the first
-   prototype of that section.
+/* Attachables sit to the right of the fields when leftover width is at least
+   380px (field cap 1250px + 1.5rem gap + 380px). Otherwise they wrap below
+   the fields and above Submit, and take the full width of this container.
    The named container is the OUTER box; the INNER grid is what the query
    restyles. A container cannot query its own width. */
 .form-with-attachables {
