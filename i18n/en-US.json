@@ -73,6 +73,7 @@
     "Are you sure you want to delete this {type}? This action cannot be undone.": "Are you sure you want to delete this {type}? This action cannot be undone.",
     "Are you sure you want to revoke <bold>{name}</bold>? This action cannot be undone and any integrations using this key will stop working.": "Are you sure you want to revoke <bold>{name}</bold>? This action cannot be undone and any integrations using this key will stop working.",
     "Ascending": "Ascending",
+    "Attachables": "Attachables",
     "Authentication token is required": "Authentication token is required",
     "Back to Home": "Back to Home",
     "Browse and manage all customer records": "Browse and manage all customer records",

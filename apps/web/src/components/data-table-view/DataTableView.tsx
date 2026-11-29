@@ -2,7 +2,7 @@ import { Fragment, useState, useEffect, useCallback, useMemo, useContext } from 
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { type EntityMetadata, type TableMetadata } from '@/types/metadata'
 import { cn } from '@/lib/utils'
-import { formatNumberForDisplay, resolvePrecision } from '@/lib/number-format'
+import { formatNumberForDisplay, groupsThousands, resolvePrecision } from '@/lib/number-format'
 import { resolveControl } from '@/components/form/resolveControl'
 import { formatDateForDisplay, isDateFormat } from '@/lib/date-format'
 import { fileMetaGridLabel, fileMetaName, parseFileMeta } from '@/lib/fileMeta'
@@ -912,13 +912,14 @@ export function DataTableView({
 
           if (isNumeric) {
             const precision = resolvePrecision(property)
-            // Locale-aware number formatting (see lib/number-format.ts). Suppress thousands
-            // grouping for the primary-key id column — a grouped id like "1,002" reads wrong.
+            // Locale-aware number formatting (see lib/number-format.ts). Integer
+            // formats have no thousands grouping; the id column never does either
+            // (a grouped id like "1,002" reads wrong).
             return (
               <div className="w-full text-right tabular-nums">
                 {formatNumberForDisplay(value, precision, {
                   locale: formattingLocale,
-                  grouping: key !== primaryKeyColumn,
+                  grouping: key !== primaryKeyColumn && groupsThousands(property),
                 })}
               </div>
             )

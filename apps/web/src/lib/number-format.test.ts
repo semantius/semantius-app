@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { formatNumberForDisplay, getNumberSeparators, resolvePrecision } from './number-format'
+import { formatNumberForDisplay, getNumberSeparators, groupsThousands, resolvePrecision } from './number-format'
 
 describe('getNumberSeparators', () => {
   it('en-US uses "," group and "." decimal', () => {
@@ -24,6 +24,22 @@ describe('resolvePrecision', () => {
   })
   it('handles array type', () => {
     expect(resolvePrecision({ type: ['integer', 'null'] })).toBe(0)
+  })
+})
+
+describe('groupsThousands', () => {
+  it('is false for integer types (int32, int64, integer, rating)', () => {
+    expect(groupsThousands({ type: 'integer' })).toBe(false)
+    expect(groupsThousands({ type: ['integer', 'null'] })).toBe(false)
+    expect(groupsThousands({ type: 'integer', format: 'int32' })).toBe(false)
+    expect(groupsThousands({ format: 'int64' })).toBe(false)
+    expect(groupsThousands({ format: 'rating' })).toBe(false)
+  })
+  it('is true for number types (number, float, double)', () => {
+    expect(groupsThousands({ type: 'number' })).toBe(true)
+    expect(groupsThousands({ type: 'number', format: 'float' })).toBe(true)
+    expect(groupsThousands({ format: 'double' })).toBe(true)
+    expect(groupsThousands({ format: 'number' })).toBe(true)
   })
 })
 

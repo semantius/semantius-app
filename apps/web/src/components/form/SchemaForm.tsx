@@ -358,6 +358,14 @@ interface SchemaFormProps {
    * the form off-screen, since the footer's height never grows to reveal it.
    */
   footerContent?: React.ReactNode
+  /**
+   * Body of the attachables section. Rendered to the right of the fields when
+   * leftover width is at least 380px, otherwise below the fields and above
+   * Submit. Omitted on forms that have no attachables, so the Submit bar still
+   * sits directly under the last field. A ReactNode, not a callback: the parent
+   * already has the record and the slot is inside FormProvider.
+   */
+  attachables?: React.ReactNode
 }
 
 /**
@@ -488,7 +496,7 @@ function scrollContainerOf(element: HTMLElement): HTMLElement | null {
 function useBarStaysPinned(formRef: RefObject<HTMLFormElement | null>, schema: SchemaObject, formMode: FormMode) {
   useEffect(() => {
     const form = formRef.current
-    const fields = form?.querySelector<HTMLElement>(':scope > .grid-container')
+    const fields = form?.querySelector<HTMLElement>('.grid-container')
     const bar = form?.querySelector<HTMLElement>(':scope > [data-slot="sticky-container"]')
     if (!form || !fields || !bar) return
     const container = scrollContainerOf(form)
@@ -555,7 +563,35 @@ function getWidthClasses(width: string): string {
   }
 }
 
-export function SchemaForm({ schema, initialValue, onSubmit, formMode = 'edit', id, onBeforeSubmit, onAfterSubmit, parentField, footerContent }: SchemaFormProps) {
+/**
+ * When `attachables` is set, wrap the field grid so the section can sit beside
+ * the fields or below them (still above Submit). When it is omitted, return the
+ * grid unchanged so it stays a direct child of `<form>` — the sticky bar's
+ * unpinned layout is "right after the last field".
+ */
+function AttachablesLayout({
+  attachables,
+  label,
+  children,
+}: {
+  attachables?: React.ReactNode
+  label: string
+  children: ReactNode
+}) {
+  if (attachables == null) return children
+  return (
+    <div className="form-with-attachables">
+      <div className="form-with-attachables-layout">
+        {children}
+        <aside className="attachables-panel" aria-label={label}>
+          {attachables}
+        </aside>
+      </div>
+    </div>
+  )
+}
+
+export function SchemaForm({ schema, initialValue, onSubmit, formMode = 'edit', id, onBeforeSubmit, onAfterSubmit, parentField, footerContent, attachables }: SchemaFormProps) {
   const t = useT()
   // The Ajv message localizer is keyed by language, not by the formatting
   // locale: a validation message is prose, so it follows the catalog.
@@ -957,6 +993,8 @@ export function SchemaForm({ schema, initialValue, onSubmit, formMode = 'edit', 
     },
   }
 
+  const formWidthClass = attachables != null ? 'w-full' : 'max-w-[1250px]'
+
   return (
     <FormProvider value={formContextValue}>
       <form
@@ -1009,11 +1047,13 @@ export function SchemaForm({ schema, initialValue, onSubmit, formMode = 'edit', 
         // this list could only ever name the elements someone remembered to add,
         // and those four kept their boxes while the text fields beside them lost
         // theirs. New picker-style controls get the attribute, not a new selector.
-        // max-w caps the form on wide screens: the field grid is authored as two
+        // max-w caps the field grid on wide screens: the grid is authored as two
         // columns, so past ~1250px fields only grow wider than their values.
+        // When attachables is set the cap moves onto the grid so the form can
+        // grow and leave a column for that section.
         className={formMode === 'view'
-          ? "max-w-[1250px] space-y-4 [&_[data-slot=input]]:border-transparent [&_[data-slot=input]]:shadow-none [&_[data-slot=combobox-trigger]]:border-transparent [&_[data-slot=combobox-trigger]]:shadow-none [&_[data-field-surface]]:border-transparent [&_[data-field-surface]]:shadow-none [&_[data-field-surface]]:ring-0 [&_[data-slot=input-group]]:border-transparent [&_[data-slot=input-group]]:shadow-none [&_textarea]:border-transparent [&_textarea]:shadow-none [&_.cm-editor]:border-transparent [&_input::placeholder]:text-transparent [&_textarea::placeholder]:text-transparent"
-          : "max-w-[1250px] space-y-4"
+          ? `${formWidthClass} space-y-4 [&_[data-slot=input]]:border-transparent [&_[data-slot=input]]:shadow-none [&_[data-slot=combobox-trigger]]:border-transparent [&_[data-slot=combobox-trigger]]:shadow-none [&_[data-field-surface]]:border-transparent [&_[data-field-surface]]:shadow-none [&_[data-field-surface]]:ring-0 [&_[data-slot=input-group]]:border-transparent [&_[data-slot=input-group]]:shadow-none [&_textarea]:border-transparent [&_textarea]:shadow-none [&_.cm-editor]:border-transparent [&_input::placeholder]:text-transparent [&_textarea::placeholder]:text-transparent`
+          : `${formWidthClass} space-y-4`
         }
       >
       {formMode !== 'view' && computedFields.length > 0 && (
@@ -1098,7 +1138,8 @@ export function SchemaForm({ schema, initialValue, onSubmit, formMode = 'edit', 
         }}
       </form.Subscribe>
 
-      <div className="grid-container">
+      <AttachablesLayout attachables={attachables} label={t('Attachables')}>
+      <div className={attachables != null ? 'grid-container max-w-[1250px]' : 'grid-container'}>
         <div className="grid-custom">
           {Object.entries(properties).map(([key, propSchema]) => {
             if (typeof propSchema !== 'object') return null
@@ -1219,6 +1260,7 @@ export function SchemaForm({ schema, initialValue, onSubmit, formMode = 'edit', 
           })}
         </div>
       </div>
+      </AttachablesLayout>
 
       {formMode !== 'view' && (
         <StickyContainer sticky="bottom" className="py-4 -mx-(--sticky-bleed) px-(--sticky-bleed)">

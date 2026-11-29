@@ -39,6 +39,25 @@ describe('InputNumber', () => {
     expect(input.value).toBe('42')
   })
 
+  it('does not group thousands on an integer field', () => {
+    const { container } = renderControl(
+      <InputNumber name="count" schema={{ type: 'integer', format: 'int32' }} />,
+      { defaultValues: { count: 1200 } },
+    )
+    const input = container.querySelector('input') as HTMLInputElement
+    expect(input.value).toBe('1200')
+  })
+
+  it('groups thousands on a number field', () => {
+    const { container } = renderControl(
+      <InputNumber name="amount" schema={{ type: 'number', format: 'number', precision: 2 }} />,
+      { defaultValues: { amount: 1200 } },
+    )
+    const input = container.querySelector('input') as HTMLInputElement
+    expect(input.value).not.toBe('1200')
+    expect(input.value.replace(/[^\d]/g, '')).toBe('120000')
+  })
+
   it('should show required indicator when required', () => {
     renderControl(<InputNumber name="age" label="Age" inputMode="required" />)
     expect(screen.getByText('*')).toBeInTheDocument()

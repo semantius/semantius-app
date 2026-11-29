@@ -2469,7 +2469,7 @@ describe('a model default becomes a form value, or stays out of the INSERT', () 
     expect(screen.getByLabelText(/^Units/)).toHaveValue('10')
     expect(screen.getByLabelText(/^Seq/)).toHaveValue('')
     expect(screen.getByLabelText(/^Owner/)).toHaveValue('')
-    expect(screen.getByLabelText(/^At/)).toHaveValue('')
+    expect(screen.getByLabelText(/^At$/)).toHaveValue('')
 
     await user.click(screen.getByRole('button', { name: /submit/i }))
     await waitFor(() => expect(onSubmit).toHaveBeenCalled())

@@ -1,3 +1,5 @@
+import { formatType, isFormatName } from '@/lib/formats'
+
 /**
  * Locale-aware number formatting shared by the data grid and the number form control,
  * so a value renders identically in both places.
@@ -5,6 +7,10 @@
  * Formatting is driven by the browser locale (when `locale` is omitted) and the
  * sem-schema `precision` keyword (decimal places, 0–4). Keep this the single source of
  * truth for number display — do not re-implement number formatting at call sites.
+ *
+ * Thousands grouping belongs to `number` (float, double, number), not to
+ * `integer` (int32, int64, integer, rating). A grouped integer like `1,002`
+ * reads as a quantity, which is wrong for counts and ids.
  */
 
 export interface NumberSeparators {
@@ -26,7 +32,11 @@ export function getNumberSeparators(locale?: string): NumberSeparators {
   return { group, decimal }
 }
 
-type PropertyLike = { type?: string | string[]; precision?: number }
+type PropertyLike = { type?: string | string[]; precision?: number; format?: string }
+
+function jsonType(property: PropertyLike): string | undefined {
+  return Array.isArray(property.type) ? property.type[0] : property.type
+}
 
 /**
  * Resolve the number of decimal places to show for a field:
@@ -36,9 +46,26 @@ type PropertyLike = { type?: string | string[]; precision?: number }
  */
 export function resolvePrecision(property: PropertyLike): number | undefined {
   if (typeof property.precision === 'number') return property.precision
-  const type = Array.isArray(property.type) ? property.type[0] : property.type
-  if (type === 'integer') return 0
+  if (jsonType(property) === 'integer') return 0
   return undefined
+}
+
+/**
+ * Whether a numeric field shows a thousands group separator.
+ *
+ * `number` (and float/double) group; `integer` (and int32/int64/rating) do not.
+ * JSON Schema `type` is the first word; the catalog format is the fallback when
+ * type is missing. Callers that already know the column is an id still pass
+ * `grouping: false` to `formatNumberForDisplay`.
+ */
+export function groupsThousands(property: PropertyLike): boolean {
+  const type = jsonType(property)
+  if (type === 'integer') return false
+  if (type === 'number') return true
+  if (typeof property.format === 'string' && isFormatName(property.format)) {
+    return formatType(property.format) === 'number'
+  }
+  return true
 }
 
 export interface FormatNumberOptions {

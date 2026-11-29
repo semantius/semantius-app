@@ -5,7 +5,7 @@ import { FormDescription } from './FormDescription'
 import { FormError } from './FormError'
 import { describedBy } from './fieldAria'
 import { NumberInput } from '@/components/ui-ext/number-input'
-import { resolvePrecision } from '@/lib/number-format'
+import { groupsThousands, resolvePrecision } from '@/lib/number-format'
 import { useT } from '@/i18n'
 import { gridPageSizeForHeight, rollupDrillDownHref, rollupLinkedEntity } from '@/lib/rollupDrillDown'
 import { RollupDrillDownFromTable, RollupDrillDownLink } from './RollupDrillDownLink'
@@ -28,9 +28,14 @@ export function InputNumber({
   const hidden = inputMode === 'hidden'
 
   // `precision` (sem-schema keyword) drives the fixed decimal places; integer type → 0.
+  // Thousands grouping is for `number` only — integer formats render 1002, not 1,002.
   const precision = resolvePrecision({
     type: schema?.type as string | string[] | undefined,
     precision: schema?.precision as number | undefined,
+  })
+  const grouping = groupsThousands({
+    type: schema?.type as string | string[] | undefined,
+    format: schema?.format as string | undefined,
   })
 
   const table = (formSchema as { table?: { module_slug?: string; id_column?: string } }).table
@@ -60,6 +65,7 @@ export function InputNumber({
             name={readonly ? undefined : name}
             value={field.state.value}
             precision={precision}
+            grouping={grouping}
             onValueChange={(v) => field.handleChange(v)}
             onBlur={field.handleBlur}
             disabled={disabled || readonly}
