@@ -959,6 +959,8 @@ export function SchemaForm({ schema, initialValue, onSubmit, formMode = 'edit', 
 
   return (
     <FormProvider value={formContextValue}>
+      <div className="form-with-attachables">
+        <div className="form-with-attachables-layout">
       <form
         ref={formRef}
         id={id}
@@ -1238,6 +1240,11 @@ export function SchemaForm({ schema, initialValue, onSubmit, formMode = 'edit', 
         </StickyContainer>
       )}
     </form>
+          <aside className="attachables-panel" aria-label={t('Attachables')}>
+            <div data-slot="attachables" className="attachables-placeholder" />
+          </aside>
+        </div>
+      </div>
     </FormProvider>
   )
 }

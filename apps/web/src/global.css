@@ -395,6 +395,37 @@
     grid-column: 1 / span 8;
   }
 }
+
+/* Attachables sit to the right of the form when leftover width is at least
+   380px (form cap 1250px + 1.5rem gap + 380px). Otherwise they wrap below
+   and take the full width of this container. The placeholder is the first
+   prototype of that section.
+   The named container is the OUTER box; the INNER grid is what the query
+   restyles. A container cannot query its own width. */
+.form-with-attachables {
+  container-type: inline-size;
+  width: 100%;
+}
+
+.form-with-attachables-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: 1.5rem;
+  row-gap: 1.5rem;
+  align-items: start;
+}
+
+@container (min-width: calc(1250px + 380px + 1.5rem)) {
+  .form-with-attachables-layout {
+    grid-template-columns: minmax(0, 1250px) minmax(380px, 1fr);
+  }
+}
+
+.attachables-placeholder {
+  width: 100%;
+  height: 380px;
+  background-color: darkgreen;
+}
 /* 2.2.2 Pause, Stop, Hide — respect a reduced-motion preference.
    Nothing in `src/` carried a `motion-reduce:` variant, and the app animates
    indefinitely in at least one place a user cannot escape: `ui/skeleton.tsx`
