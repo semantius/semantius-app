@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import { bytesToBase64 } from './fileEncoding'
 import {
+  FILE_GRID_NAME_MAX_CHARS,
   fileMetaFromFile,
+  fileMetaGridLabel,
   fileMetaName,
   hasPendingContent,
   isEmptyFileMeta,
@@ -66,6 +68,22 @@ describe('fileMetaName', () => {
     expect(fileMetaName(PERSISTED)).toBe('report.pdf')
     expect(fileMetaName({ file_name: '  ' }, 'attachment')).toBe('attachment')
     expect(fileMetaName(undefined, 'attachment')).toBe('attachment')
+  })
+})
+
+describe('fileMetaGridLabel', () => {
+  it('keeps a name that already fits the grid cell', () => {
+    expect(fileMetaGridLabel('report.pdf')).toBe('report.pdf')
+    expect(fileMetaGridLabel('123456789012345')).toBe('123456789012345')
+    expect(fileMetaGridLabel('123456789012345').length).toBe(FILE_GRID_NAME_MAX_CHARS)
+  })
+
+  it('cuts a long name to 15 characters plus an ellipsis', () => {
+    expect(
+      fileMetaGridLabel(
+        'is there a problem with tanstack form where validation on blur causes submit needs to be clicked twice.md',
+      ),
+    ).toBe('is there a prob…')
   })
 })
 

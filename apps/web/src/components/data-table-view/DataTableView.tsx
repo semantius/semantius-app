@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils'
 import { formatNumberForDisplay, resolvePrecision } from '@/lib/number-format'
 import { resolveControl } from '@/components/form/resolveControl'
 import { formatDateForDisplay, isDateFormat } from '@/lib/date-format'
-import { fileMetaName, parseFileMeta } from '@/lib/fileMeta'
+import { fileMetaGridLabel, fileMetaName, parseFileMeta } from '@/lib/fileMeta'
 import { enumEntries, enumEntry, enumLabel, useFormattingLocale, useT, type TranslateFn } from '@/i18n'
 import { useTable } from '@/hooks/useTable'
 import { useUpdateRecord } from '@/hooks/useTableMutations'
@@ -238,6 +238,11 @@ const PINNED_WIDTH_PX: Record<'s' | 'm' | 'w', number> = { s: 100, m: 220, w: 34
 // fits a grouped 10-digit figure or a short heading ("Max guests") without
 // letting a `w-full` table stretch Id/count columns across the page.
 const NUMERIC_COL_MAX_PX = 160
+
+// File-name columns use the same cap as a numeric column: about as wide as a
+// formatted date-time ("11/29/2026, 10:24 AM"), so a long download name cannot
+// push every later column off the page. Cell text is also cut to 15 characters.
+const FILE_COL_MAX_PX = NUMERIC_COL_MAX_PX
 
 // Convert one ExtendedColumnFilter to one or more PostgREST AND query parameters.
 // Returns an array because 'between' requires two parameters.
@@ -782,6 +787,7 @@ export function DataTableView({
       // left-aligned label/badge in the cell — they must NOT get a right-aligned
       // heading.
       const isNumeric = isNumericGridColumn(property)
+      const isFile = property.format === 'file'
       const columnTitle = property.title || key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
 
       // The filter's VALUE stays the raw enum value the database holds; only
@@ -823,6 +829,7 @@ export function DataTableView({
           variant,
           ...(options ? { options } : {}),
           ...(isNumeric ? { align: 'end' as const, maxWidth: NUMERIC_COL_MAX_PX } : {}),
+          ...(isFile && !isPinned ? { maxWidth: FILE_COL_MAX_PX } : {}),
         },
         header: ({ column }) => {
           // Show the sort control only when the column is actually sorted — no hover-reveal
@@ -940,8 +947,17 @@ export function DataTableView({
           }
 
           if (property.format === 'file') {
-            const text = fileMetaName(parseFileMeta(value)) || '-'
-            return <div className={truncateClasses} style={truncateStyle} title={showTitle ? text : undefined}>{text}</div>
+            const full = fileMetaName(parseFileMeta(value))
+            const text = full ? fileMetaGridLabel(full) : '-'
+            return (
+              <div
+                className="whitespace-nowrap overflow-hidden text-ellipsis"
+                style={truncateStyle ?? { maxWidth: FILE_COL_MAX_PX - 24 }}
+                title={full || undefined}
+              >
+                {text}
+              </div>
+            )
           }
 
           const text = String(value ?? '-')

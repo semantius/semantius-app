@@ -68,6 +68,18 @@ export function fileMetaName(meta: FileMeta | undefined, fallback = ''): string 
   return name || fallback
 }
 
+/**
+ * Grid cell: first 15 characters of a file name. A timestamp column is about
+ * that wide; a 100-character download name must not stretch the table. The
+ * full name belongs on `title`, not in the cell.
+ */
+export const FILE_GRID_NAME_MAX_CHARS = 15
+
+export function fileMetaGridLabel(name: string): string {
+  if (name.length <= FILE_GRID_NAME_MAX_CHARS) return name
+  return `${name.slice(0, FILE_GRID_NAME_MAX_CHARS)}…`
+}
+
 export function fileMetaFromFile(file: Pick<File, 'name' | 'type'>, bytes: Uint8Array): FileMeta {
   const meta: FileMeta = {
     content: bytesToBase64(bytes),
