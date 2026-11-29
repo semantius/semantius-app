@@ -41,4 +41,10 @@ describe('NumberInput', () => {
     const input = screen.getByRole('textbox') as HTMLInputElement
     expect(normalize(input.value)).toBe('1200')
   })
+
+  it('does not group thousands when grouping is off (integer formats)', () => {
+    render(<NumberInput value={1200} onValueChange={vi.fn()} precision={0} grouping={false} />)
+    const input = screen.getByRole('textbox') as HTMLInputElement
+    expect(input.value).toBe('1200')
+  })
 })

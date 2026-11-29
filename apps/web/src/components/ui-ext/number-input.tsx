@@ -26,6 +26,8 @@ export interface NumberInputProps {
   onValueChange: (value: number | undefined) => void
   /** Fixed decimal places. `undefined` = free decimals (no padding); `0` = integer. */
   precision?: number
+  /** Thousands grouping. Default true; integer formats pass false. */
+  grouping?: boolean
   /** Allow negative values. Default true. */
   allowNegative?: boolean
   placeholder?: string
@@ -49,6 +51,7 @@ export function NumberInput({
   value,
   onValueChange,
   precision,
+  grouping = true,
   allowNegative = true,
   placeholder,
   disabled,
@@ -68,7 +71,9 @@ export function NumberInput({
   const { group, decimal } = getNumberSeparators(formattingLocale)
   // NumericFormat requires the thousands separator to differ from the decimal separator;
   // if a locale yields an empty or equal group separator, drop grouping rather than break input.
-  const thousandSeparator = group && group !== decimal ? group : undefined
+  // Integer formats also drop grouping — a count of 1002 must not render as "1,002".
+  const thousandSeparator =
+    grouping && group && group !== decimal ? group : false
 
   const numericValue =
     value === '' || value === null || value === undefined
