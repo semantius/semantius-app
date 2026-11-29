@@ -38,6 +38,9 @@ export function FileDownloadButton({
     try {
       const url = await requestFileDownloadUrl(download, token)
       await downloadSignedFile(url, fileName)
+    } catch {
+      // The signed URL is minted on click and can fail (no such file, no
+      // permission). The spinner still stops; the click must not throw.
     } finally {
       setBusy(false)
     }
