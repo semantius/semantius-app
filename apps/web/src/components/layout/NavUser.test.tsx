@@ -116,12 +116,21 @@ async function openSubmenu(ui: ReturnType<typeof userEvent.setup>, prefix: strin
   const menu = trigger.closest<HTMLElement>('[role="menu"]')
   await waitFor(() => expect(menu).toContainElement(document.activeElement as HTMLElement | null))
   await arrowTo(ui, (el) => el === trigger)
-  await ui.keyboard('{ArrowRight}')
-  await waitFor(() => {
-    const focusedMenu = document.activeElement?.closest('[role="menu"]')
-    expect(focusedMenu).toBeTruthy()
-    expect(focusedMenu).not.toBe(menu)
-  })
+  // ArrowRight is lost if it lands before the trigger is ready to open, and
+  // waiting for focus afterwards does not press the key again. Retry until a
+  // second menu is up AND focus has moved into it — the CI race this helper
+  // already documents.
+  await waitFor(
+    async () => {
+      if (document.activeElement?.closest('[role="menu"]') === menu) {
+        await ui.keyboard('{ArrowRight}')
+      }
+      const focusedMenu = document.activeElement?.closest('[role="menu"]')
+      expect(focusedMenu).toBeTruthy()
+      expect(focusedMenu).not.toBe(menu)
+    },
+    { timeout: 8000 },
+  )
 }
 
 /** Move to the entry inside the open submenu whose label starts with `prefix`, and choose it. */
