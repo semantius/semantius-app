@@ -75,6 +75,27 @@ describe('SchemaForm file format', () => {
     expect(onSubmit.mock.calls[0][0]).not.toHaveProperty('attachment')
   })
 
+  it('submits empty JSON after a chosen file is cleared', async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn()
+    const { container } = render(
+      <SchemaForm schema={schema} initialValue={{ title: 'Draft', attachment: {} }} onSubmit={onSubmit} />,
+    )
+
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement
+    await user.upload(input, new File(['Hi'], 'note.txt', { type: 'text/plain' }))
+    await waitFor(() => expect(screen.getByText('note.txt')).toBeInTheDocument())
+
+    await user.click(screen.getByRole('button', { name: 'Clear selection' }))
+    await waitFor(() => expect(screen.getByText('No file')).toBeInTheDocument())
+
+    await user.click(screen.getByRole('button', { name: /submit/i }))
+
+    await waitFor(() => {
+      expect(onSubmit).toHaveBeenCalledWith({ title: 'Draft', attachment: {} })
+    })
+  })
+
   it('submits empty JSON when the picker was left empty', async () => {
     const user = userEvent.setup()
     const onSubmit = vi.fn()

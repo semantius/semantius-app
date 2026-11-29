@@ -37,6 +37,38 @@ describe('InputFileMeta', () => {
     expect(container.querySelector('input[type="file"]')).not.toBeNull()
   })
 
+  it('clears a just-chosen file back to empty JSON', async () => {
+    const user = userEvent.setup()
+    const { container } = renderFile({ defaultValues: { attachment: {} } })
+
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement
+    await user.upload(input, new File(['Hi'], 'note.txt', { type: 'text/plain' }))
+    await waitFor(() => expect(screen.getByText('note.txt')).toBeInTheDocument())
+
+    await user.click(screen.getByRole('button', { name: 'Clear selection' }))
+
+    await waitFor(() => expect(screen.getByText('No file')).toBeInTheDocument())
+    expect(screen.queryByText('note.txt')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Clear selection' })).not.toBeInTheDocument()
+    expect(container.querySelector('input[type="file"]')).not.toBeNull()
+    expect(document.activeElement).toBe(document.getElementById('attachment'))
+  })
+
+  it('offers no Clear for an empty or required pending file', async () => {
+    const user = userEvent.setup()
+    renderFile({ defaultValues: { attachment: {} } })
+    expect(screen.queryByRole('button', { name: 'Clear selection' })).not.toBeInTheDocument()
+
+    const { container } = renderControl(
+      <InputFileMeta name="needed" label="Needed" inputMode="required" schema={{ format: 'file' }} />,
+      { defaultValues: { needed: {} } },
+    )
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement
+    await user.upload(input, new File(['Hi'], 'note.txt', { type: 'text/plain' }))
+    await waitFor(() => expect(screen.getByText('note.txt')).toBeInTheDocument())
+    expect(screen.queryByRole('button', { name: 'Clear selection' })).not.toBeInTheDocument()
+  })
+
   it('replaces a just-chosen file with another before submit', async () => {
     const user = userEvent.setup()
     const { container } = renderFile({ defaultValues: { attachment: {} } })

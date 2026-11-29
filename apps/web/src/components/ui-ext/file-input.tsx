@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react'
-import { Download, Trash2, Upload } from 'lucide-react'
+import { Download, Trash2, Upload, X } from 'lucide-react'
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupText } from '@/components/ui/input-group'
 import { formatByteSize } from '@/lib/number-format'
 import { useFormattingLocale, useT } from '@/i18n'
@@ -71,6 +71,10 @@ export function FileInput({
   }, [href])
 
   const locked = disabled || readOnly
+  const hasBytes = Boolean(bytes && bytes.length > 0)
+  // Catalog `file` holds the name in form JSON, not as bytes in this control.
+  const hasPendingName = Boolean(displayText)
+  const canClear = !required && !locked && (hasBytes || hasPendingName)
 
   return (
     <InputGroup data-invalid={invalid || undefined} data-disabled={locked || undefined}>
@@ -107,9 +111,13 @@ export function FileInput({
 
       {/* The only place the field's contents are described, so it announces on
           its own when a file is chosen or cleared. */}
-      <InputGroupText aria-live="polite" className="flex-1 truncate px-1">
+      <InputGroupText
+        aria-live="polite"
+        title={displayText || undefined}
+        className="min-w-0 flex-1 truncate px-1"
+      >
         {displayText
-          || (bytes && bytes.length > 0 ? formatByteSize(bytes.length, locale) : t('No file'))}
+          || (hasBytes && bytes ? formatByteSize(bytes.length, locale) : t('No file'))}
       </InputGroupText>
 
       <InputGroupAddon align="inline-end">
@@ -124,10 +132,10 @@ export function FileInput({
             <span className="sr-only">{t('Download the file')}</span>
           </a>
         )}
-        {bytes && bytes.length > 0 && !required && !locked && (
+        {canClear && (
           <InputGroupButton
             size="icon-xs"
-            aria-label={t('Remove the file')}
+            aria-label={hasPendingName ? t('Clear selection') : t('Remove the file')}
             onClick={() => {
               onClear()
               // Focus would otherwise land on <body>: this button unmounts with
@@ -135,7 +143,7 @@ export function FileInput({
               uploadRef.current?.focus()
             }}
           >
-            <Trash2 aria-hidden="true" />
+            {hasPendingName ? <X aria-hidden="true" /> : <Trash2 aria-hidden="true" />}
           </InputGroupButton>
         )}
       </InputGroupAddon>

@@ -23,10 +23,11 @@ import { describedBy, labelId } from './fieldAria'
  *
  * Empty (`{}`) is a picker. Choosing a file writes `{ content, file_name,
  * content_type, size }` into the field — `content` is write-only base64 —
- * and the picker stays so a wrong choice can be replaced before save.
- * A value that already has a name and no content is persisted: the name is
- * shown and the picker is not, because replacing a stored file is a later
- * task. SchemaForm omits that persisted object on submit.
+ * and the picker stays so a wrong choice can be replaced before save. An X
+ * (the same "Clear selection" as a lookup) sets the value back to `{}`, which
+ * SchemaForm submits. A value that already has a name and no content is
+ * persisted: the name is shown and the picker is not, because replacing a
+ * stored file is a later task. SchemaForm omits that persisted object on submit.
  */
 export function InputFileMeta({
   name,
@@ -69,6 +70,12 @@ export function InputFileMeta({
           field.handleBlur()
         }
 
+        function handleClear() {
+          setSizeError(undefined)
+          field.handleChange({})
+          field.handleBlur()
+        }
+
         if (hidden) return null
 
         const locked = disabled || readonly
@@ -88,7 +95,7 @@ export function InputFileMeta({
                 labelledBy={label ? labelId(name) : undefined}
                 describedBy={describedBy(name, { description, error, formMode })}
                 onSelect={handleSelect}
-                onClear={() => {}}
+                onClear={handleClear}
               />
             ) : (
               <InputGroup data-invalid={error ? true : undefined} data-disabled={locked || undefined}>
