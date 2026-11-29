@@ -3,6 +3,7 @@ import {
   addMessageEntry,
   assertMetadataId,
   flattenMessages,
+  genericFieldKey,
   isKnownKey,
   isMetadataKey,
   joinSegments,
@@ -107,6 +108,33 @@ describe('segments', () => {
     expect(
       messageId({ id: ['module', 'nwind', 'name', 'entity', 'plural_label'], defaultMessage: 'Names' }),
     ).toBe('module.nwind.name.entity.plural_label')
+  })
+})
+
+describe('the generic field key', () => {
+  it('maps a qualified field attribute to the same field on any module and entity', () => {
+    expect(genericFieldKey('module.nwind.customers.field.created_by.title')).toBe('module.*.*.field.created_by.title')
+    expect(genericFieldKey('module.admin.users.field.updated_at.description')).toBe(
+      'module.*.*.field.updated_at.description',
+    )
+  })
+
+  it('has none for anything that is not a field attribute', () => {
+    // An entity label, an enum value, a module attribute and a code string are
+    // per-entity by nature; only a field is something many entities share.
+    expect(genericFieldKey('module.nwind.customers.entity.plural_label')).toBeUndefined()
+    expect(genericFieldKey('module.nwind.orders.enum.status.pending')).toBeUndefined()
+    expect(genericFieldKey('module.nwind.name')).toBeUndefined()
+    expect(genericFieldKey('Created By')).toBeUndefined()
+  })
+
+  it('has none for a generic key, so the lookup ends there', () => {
+    expect(genericFieldKey('module.*.*.field.created_by.title')).toBeUndefined()
+  })
+
+  it('keeps an escaped segment escaped', () => {
+    const key = joinSegments(['module', 'nwind', 'orders', 'field', 'a.b', 'title'])
+    expect(genericFieldKey(key)).toBe('module.*.*.field.a\\.b.title')
   })
 })
 

@@ -1,6 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { EntityMetadata } from '@/types/metadata'
-import { activateLocale, localeLayers, type LocaleFile, type LocaleLayer } from '.'
+import {
+  activateLocale,
+  localeLayers,
+  resolveRenderedText,
+  setRecordingRenders,
+  type LocaleFile,
+  type LocaleLayer,
+} from '.'
 import { enumEntries, enumEntry, enumLabel, localizeMetadata, metadataText, normalizeEnumEntry } from './metadata'
 
 /**
@@ -31,6 +38,11 @@ const file: LocaleFile = {
     'module.crm.orders.field.customer_id.title': 'Kunde',
     'module.crm.orders.field.customer_id.plural_label_parent': 'Aufträge des Kunden',
     'module.crm.name': 'Kundenpflege',
+    // Generic field entries, and one entity overriding one of them.
+    'module.*.*.field.created_by.title': 'Erstellt von',
+    'module.*.*.field.created_by.description': 'Wer den Datensatz angelegt hat',
+    'module.*.*.field.updated_by.title': '',
+    'module.crm.orders.field.created_by.title': 'Aufgegeben von',
   },
 }
 
@@ -210,6 +222,73 @@ describe('localizeMetadata', () => {
   it('is a no-op for metadata with no module slug or table name to key on', () => {
     const bare: EntityMetadata = { properties: { a: { type: 'string' } } }
     expect(localizeMetadata(bare)).toBe(bare)
+  })
+})
+
+describe('a field every entity has', () => {
+  /** An entity carrying the audit fields, in `slug`. */
+  function audited(slug: string, table: string): EntityMetadata {
+    return {
+      table: { ...metadata().table!, module_slug: slug, table_name: table },
+      properties: {
+        created_by: {
+          type: 'string',
+          title: 'Created By',
+          description: 'The user who created the record (set by the database)',
+        },
+        updated_by: { type: 'string', title: 'Updated By' },
+        fax: { type: 'string', title: 'Fax' },
+      },
+    }
+  }
+
+  afterEach(() => setRecordingRenders(false))
+
+  it('is translated once, by the generic module.*.*.field entry', () => {
+    const props = localizeMetadata(audited('crm', 'customers')).properties
+
+    expect(props?.created_by.title).toBe('Erstellt von')
+    expect(props?.created_by.description).toBe('Wer den Datensatz angelegt hat')
+  })
+
+  it('covers a module the language file has never heard of', () => {
+    // A tenant's own module is never recorded into the shipped files, so a
+    // per-entity key could not exist for it; the generic one still applies.
+    expect(localizeMetadata(audited('equipment', 'machines')).properties?.created_by.title).toBe('Erstellt von')
+  })
+
+  it('lets one entity say something else under its own key, the rest still generic', () => {
+    const props = localizeMetadata(audited('crm', 'orders')).properties
+
+    expect(props?.created_by.title).toBe('Aufgegeben von')
+    expect(props?.created_by.description).toBe('Wer den Datensatz angelegt hat')
+  })
+
+  it('falls back to the model English when neither key is translated', () => {
+    const props = localizeMetadata(audited('crm', 'customers')).properties
+
+    expect(props?.updated_by.title).toBe('Updated By')
+    // A field-specific key stays per entity: nothing generic for fax.
+    expect(props?.fax.title).toBe('Fax')
+  })
+
+  it('records, for translate mode, the key a translator should edit', () => {
+    setRecordingRenders(true)
+    localizeMetadata(audited('crm', 'customers'))
+    localizeMetadata(audited('crm', 'orders'))
+
+    // Translated generically: the generic key, so the edit lands on every entity.
+    expect([...(resolveRenderedText('Erstellt von') ?? [])]).toEqual(['module.*.*.field.created_by.title'])
+    // The entity's own translation: its own key.
+    expect([...(resolveRenderedText('Aufgegeben von') ?? [])]).toEqual(['module.crm.orders.field.created_by.title'])
+    // Not yet translated, but the language file has the generic entry: that one
+    // is the work, not one empty key per entity.
+    expect([...(resolveRenderedText('Updated By') ?? [])]).toEqual(['module.*.*.field.updated_by.title'])
+    // No generic entry anywhere: per entity, as before.
+    expect([...(resolveRenderedText('Fax') ?? [])]).toEqual([
+      'module.crm.customers.field.fax.title',
+      'module.crm.orders.field.fax.title',
+    ])
   })
 })
 

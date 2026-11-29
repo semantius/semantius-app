@@ -67,6 +67,8 @@ export {
   joinSegments,
   splitSegments,
   isMetadataKey,
+  ANY_SEGMENT,
+  genericFieldKey,
   assertMetadataId,
   flattenMessages,
   knownKeys,

@@ -66,7 +66,9 @@ export const FIELD_ATTRIBUTES: readonly FieldAttribute[] = [
  * kind marker; an entity attribute is 5, and a field or enum key is 6, told
  * apart by the marker in position 4. No collision is possible, including an
  * entity actually named `name`. An enum's last segment is the STORED value,
- * never its label, so relabeling does not move the key.
+ * never its label, so relabeling does not move the key. A field key with `*`
+ * as module and entity is the generic fallback for that field everywhere —
+ * see `genericFieldKey`.
  */
 export type MetadataId =
   | readonly [typeof MODULE_ROOT, string, ModuleAttribute]
@@ -145,6 +147,28 @@ export function splitSegments(key: string): string[] {
 /** Whether a stored key belongs to the model — the `module.` root. */
 export function isMetadataKey(key: string): boolean {
   return key === MODULE_ROOT || key.startsWith(`${MODULE_ROOT}.`)
+}
+
+/** The module and entity segments of a generic field key: any module, any entity. */
+export const ANY_SEGMENT = '*'
+
+/**
+ * The generic key behind a qualified field key, or undefined when there is
+ * none — any key that is not a field attribute, and a generic key itself.
+ *
+ *   module.nwind.customers.field.created_by.title -> module.*.*.field.created_by.title
+ *
+ * A field attribute is looked up qualified first and generic second, so one
+ * entry translates a field every entity carries (`created_by`, `updated_at`)
+ * and one entity can still say something else under its own key. `*` cannot
+ * collide with a real segment: a module slug and a table name are identifiers.
+ */
+export function genericFieldKey(key: string): string | undefined {
+  if (!key.startsWith(`${MODULE_ROOT}.`)) return undefined
+  const segments = splitSegments(key)
+  if (segments.length !== 6 || segments[3] !== FIELD_MARKER) return undefined
+  if (segments[1] === ANY_SEGMENT && segments[2] === ANY_SEGMENT) return undefined
+  return joinSegments([MODULE_ROOT, ANY_SEGMENT, ANY_SEGMENT, FIELD_MARKER, segments[4], segments[5]])
 }
 
 function isKeyedMessage(message: MessageDescriptor): message is KeyedMessage {

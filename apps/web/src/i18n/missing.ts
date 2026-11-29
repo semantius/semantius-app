@@ -26,7 +26,7 @@
  */
 
 import { i18n } from '@lingui/core'
-import { SOURCE_LANGUAGE, currentLanguage, isKnownKey, markKnownKey } from './catalog'
+import { SOURCE_LANGUAGE, currentLanguage, genericFieldKey, isKnownKey, markKnownKey } from './catalog'
 import { addSourceIndexEntry, loadSourceIndex, removeSourceIndexEntry } from './store'
 import { isShippedKey } from './shippedModules'
 import { setRenderReporter } from './translate'
@@ -176,6 +176,13 @@ async function sendPending(options: { keepalive?: boolean }): Promise<void> {
 
   for (const [id, entry] of batch) {
     const source = entry.source ?? id
+    // A field the generic `module.*.*.field.…` entry already covers is not
+    // missing, so it is not recorded per entity: one entry for `created_by`
+    // instead of one per entity that has it. A qualified key the index
+    // already holds is a deliberate per-entity override and is maintained as
+    // usual — its rewording and its clearing still have to land.
+    const generic = genericFieldKey(id)
+    if (generic && !index.has(id) && index.has(generic)) continue
     try {
       // An EMPTY source is not a render: `reportClearedSource` sent it because
       // the model attribute behind this key is now blank. Clearing the index

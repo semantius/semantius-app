@@ -19,7 +19,15 @@
 
 import { i18n } from '@lingui/core'
 import { compileMessageOrThrow, type CompiledMessage } from '@lingui/message-utils/compileMessage'
-import { currentMessages, isMetadataKey, messageId, sourceOf, type MessageDescriptor } from './catalog'
+import {
+  currentMessages,
+  genericFieldKey,
+  isKnownKey,
+  isMetadataKey,
+  messageId,
+  sourceOf,
+  type MessageDescriptor,
+} from './catalog'
 import { isVerbatimKey } from './errors'
 import { isRecordingRenders, recordRender } from './reverseIndex'
 
@@ -166,7 +174,7 @@ export const translate: TranslateFn = (message, values) => {
   // demands it back. Removed here, at the one point model text becomes a
   // message, so every producer of a `module.*` key is covered and the index
   // never records a brace it would have to explain.
-  if (isMetadataKey(id)) return translateVerbatim(id, withoutBraces(source))
+  if (isMetadataKey(id)) return translateModelText(id, withoutBraces(source))
   // A plain server sentence is verbatim too, but its braces are KEPT: it is
   // PostgreSQL's own text and we do not edit what the server said.
   if (isVerbatimKey(id)) return translateVerbatim(id, source)
@@ -188,6 +196,34 @@ export const translate: TranslateFn = (message, values) => {
   // and without them the label inside it is unreachable. See ./reverseIndex.ts.
   if (isRecordingRenders()) recordRender(rendered, id, source, values)
   reportRender?.(id, source)
+  return rendered
+}
+
+/**
+ * Model text: verbatim, and for a field attribute, qualified key first and the
+ * generic `module.*.*.field.…` key second (`genericFieldKey`), the model's own
+ * English last. That is what lets one entry translate `created_by` on every
+ * entity while one entity can still override it under its own key.
+ *
+ * Discovery is told the QUALIFIED key, always; the collector skips it when the
+ * index has the generic one. Translate mode is told the key a translator
+ * should edit: the entity's own once it has a translation, else the generic
+ * one where the active language's file has it — otherwise a field translated
+ * generically would be marked missing on every entity, and an edit would land
+ * on one entity instead of all of them.
+ */
+function translateModelText(id: string, text: string): string {
+  const generic = genericFieldKey(id)
+  if (!generic || !text) return translateVerbatim(id, text)
+  const messages = currentMessages()
+  const own = messages[id]
+  const shared = own ? undefined : messages[generic]
+  const rendered = own || shared || text
+  if (isRecordingRenders()) {
+    const edited = !own && (shared || isKnownKey(generic)) ? generic : id
+    recordRender(rendered, edited, text)
+  }
+  reportRender?.(id, text)
   return rendered
 }
 

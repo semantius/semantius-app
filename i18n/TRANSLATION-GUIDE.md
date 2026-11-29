@@ -31,12 +31,22 @@ messages; they are told apart by nothing but their keys.
 | a module                    | `module.nwind.name`, `module.nwind.description`                                                                              | the model              |
 | an entity                   | `module.nwind.orders.entity.plural_label` (`singular_label`, `description`)                                                  | the model              |
 | a field                     | `module.nwind.orders.field.city.title` (`description`, `relationship_label`, `singular_label_parent`, `plural_label_parent`) | the model              |
+| a field on every entity     | `module.*.*.field.created_by.title` — the fallback for that field wherever an entity has no key of its own                   | the model              |
 | an enum value               | `module.nwind.orders.enum.status.pending` — the **stored value**, never its English label                                    | the stored value       |
 | a platform error            | its code: `99017.orders`, `90042`                                                                                            | an ICU template        |
 | a plain server sentence     | its SQLSTATE plus the constraint name: `23505.modules_module_slug_key`, or `42703`                                           | the sentence, verbatim |
 
 `module` is a reserved first segment: no code string ever starts with it. The
 attribute vocabulary is the model's own column names.
+
+**A field every entity has is translated once.** `module.*.*.field.created_by.title`
+— `*` for the module and the entity — is the fallback for that field on every
+entity, tenant modules included. The app looks up the entity's own key first
+(`module.nwind.orders.field.created_by.title`) and the `*` key second, so one
+entity can still say something else: give it its own entry. Discovery does not
+record an entity's key while the index has the `*` key for that field, which is
+why `created_at`, `created_by`, `updated_at`, `updated_by` and their `_label`
+companions appear once in these files, not once per entity.
 
 ## The rules
 

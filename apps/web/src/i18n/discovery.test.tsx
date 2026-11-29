@@ -1,6 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { bootApp } from '@/test/appHarness'
-import { MODULE_ROOT, SOURCE_LANGUAGE, type MetadataId, messageId, metadataText, resetSourceIndex, translationsUrl } from '@/i18n'
+import {
+  ANY_SEGMENT,
+  MODULE_ROOT,
+  SOURCE_LANGUAGE,
+  type MetadataId,
+  messageId,
+  metadataText,
+  resetSourceIndex,
+  translationsUrl,
+} from '@/i18n'
 import { disableCollector, enableCollector, flush } from '@/i18n/missing'
 
 /**
@@ -26,6 +35,14 @@ const UNFILLED_KEY = messageId({ id: UNFILLED, defaultMessage: '' })
 /** A fixture module's name — its slug has the shape `src/test/moduleFixture.ts` gives one. */
 const FIXTURE: MetadataId = [MODULE_ROOT, 'vitest_probe00', 'name']
 const FIXTURE_KEY = messageId({ id: FIXTURE, defaultMessage: '' })
+
+/** A field covered generically, rendered on one entity, and overridden on another. */
+const GENERIC: MetadataId = [MODULE_ROOT, ANY_SEGMENT, ANY_SEGMENT, 'field', '_vitest_audited_by', 'title']
+const GENERIC_KEY = messageId({ id: GENERIC, defaultMessage: '' })
+const COVERED: MetadataId = [MODULE_ROOT, 'admin', 'users', 'field', '_vitest_audited_by', 'title']
+const COVERED_KEY = messageId({ id: COVERED, defaultMessage: '' })
+const OVERRIDE: MetadataId = [MODULE_ROOT, 'admin', 'roles', 'field', '_vitest_audited_by', 'title']
+const OVERRIDE_KEY = messageId({ id: OVERRIDE, defaultMessage: '' })
 
 /** A module that exists on a tenant but does not ship with the app. */
 const TENANT_MODULE: MetadataId = [MODULE_ROOT, 'equipment-maintenance', 'name']
@@ -62,6 +79,9 @@ afterEach(async () => {
   await write(SOURCE_LANGUAGE, KEY, '')
   await write(SOURCE_LANGUAGE, UNFILLED_KEY, '')
   await write(SOURCE_LANGUAGE, FIXTURE_KEY, '')
+  await write(SOURCE_LANGUAGE, GENERIC_KEY, '')
+  await write(SOURCE_LANGUAGE, COVERED_KEY, '')
+  await write(SOURCE_LANGUAGE, OVERRIDE_KEY, '')
   await write('de-DE', KEY, '')
   await write('de-DE', UNFILLED_KEY, '')
   resetSourceIndex()
@@ -110,6 +130,40 @@ describe('a model attribute that has been cleared', () => {
     disableCollector()
 
     expect((await record(SOURCE_LANGUAGE))[KEY]).toBe('The new wording')
+  })
+})
+
+describe('a field the generic entry covers', () => {
+  it('is not recorded per entity once the index has module.*.*.field…', async () => {
+    // `created_by` on every entity is one entry, not one per entity: the
+    // generic key is what a translator fills, and the qualified key is not
+    // missing. A real key in the same batch shows the collector did run.
+    await write(SOURCE_LANGUAGE, GENERIC_KEY, 'Audited By')
+    resetSourceIndex()
+
+    enableCollector()
+    expect(metadataText(COVERED, 'Audited By')).toBe('Audited By')
+    expect(metadataText(ID, 'A real description')).toBe('A real description')
+    await flush()
+    disableCollector()
+
+    const index = await record(SOURCE_LANGUAGE)
+    expect(index[KEY]).toBe('A real description')
+    expect(index[GENERIC_KEY]).toBe('Audited By')
+    expect(index[COVERED_KEY]).toBeUndefined()
+  })
+
+  it("keeps an entity's own key up to date — that is a deliberate override", async () => {
+    await write(SOURCE_LANGUAGE, GENERIC_KEY, 'Audited By')
+    await write(SOURCE_LANGUAGE, OVERRIDE_KEY, 'Checked By')
+    resetSourceIndex()
+
+    enableCollector()
+    expect(metadataText(OVERRIDE, 'Reviewed By')).toBe('Reviewed By')
+    await flush()
+    disableCollector()
+
+    expect((await record(SOURCE_LANGUAGE))[OVERRIDE_KEY]).toBe('Reviewed By')
   })
 })
 
