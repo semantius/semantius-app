@@ -33,6 +33,13 @@ export interface EntityViewCustomization {
   getRowMenuItems?: (record: RecordType) => RowMenuItem[]
   /** Replaces the delete confirmation dialog; see `DeleteConfirmationProps`. */
   renderDeleteConfirmation?: (props: DeleteConfirmationProps) => React.ReactNode
+  /**
+   * Runs when the record form is submitted — in the Sheet, the Dialog and the
+   * standalone page alike — with the button that submitted it, BEFORE validation
+   * (it is `SchemaForm`'s `onBeforeSubmit`). Runs after EntityView's own
+   * child-button bookkeeping, which it cannot replace.
+   */
+  onBeforeSubmit?: (submitter: Element | null) => void
 }
 
 /** Minimal shape of a get_schema response needed for parent breadcrumb */
@@ -65,6 +72,7 @@ function StandaloneFormView({
   parentPath,
   parentRecordLabel,
   parentRecordPath,
+  onBeforeSubmit,
 }: {
   metadata: EntityViewProps['metadata']
   recordId: string | null
@@ -75,6 +83,7 @@ function StandaloneFormView({
   parentPath?: string
   parentRecordLabel?: string
   parentRecordPath?: string
+  onBeforeSubmit?: EntityViewCustomization['onBeforeSubmit']
 }) {
   const t = useT()
   const navigate = useNavigate()
@@ -107,6 +116,7 @@ function StandaloneFormView({
   const handleBeforeSubmit = (submitter: Element | null) => {
     const childId = submitter instanceof HTMLElement ? submitter.dataset.childId : undefined
     postSaveChildRef.current = childId ?? null
+    onBeforeSubmit?.(submitter)
   }
 
   // A child button saves, then opens that child filtered to this record. A new
@@ -200,7 +210,7 @@ function StandaloneFormView({
   )
 }
 
-export function EntityView({ moduleId: _moduleId, table_name: _table_name, recordId: _recordId, metadata, getRowMenuItems, renderDeleteConfirmation }: EntityViewProps & EntityViewCustomization) {
+export function EntityView({ moduleId: _moduleId, table_name: _table_name, recordId: _recordId, metadata, getRowMenuItems, renderDeleteConfirmation, onBeforeSubmit }: EntityViewProps & EntityViewCustomization) {
   const t = useT()
   const navigate = useNavigate()
   const router = useRouter()
@@ -393,6 +403,7 @@ export function EntityView({ moduleId: _moduleId, table_name: _table_name, recor
         parentPath={parentPath}
         parentRecordLabel={parentRecordLabel}
         parentRecordPath={parentRecordPath}
+        onBeforeSubmit={onBeforeSubmit}
       />
     )
   }
@@ -451,6 +462,7 @@ export function EntityView({ moduleId: _moduleId, table_name: _table_name, recor
     } else {
       overlayPostSaveTargetRef.current = null
     }
+    onBeforeSubmit?.(submitter)
   }
 
   const handleClose = () => {

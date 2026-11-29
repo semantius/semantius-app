@@ -97,6 +97,7 @@ delete flow to `DataTableView`; the form to `DataFormPage` → `SchemaForm`.
 | --- | --- | --- | --- |
 | `getRowMenuItems` | `(record) => RowMenuItem[]` | `DataTableView`'s row "..." menu; the items are appended before Delete | no extra items |
 | `renderDeleteConfirmation` | `(props: DeleteConfirmationProps) => ReactNode` | `DataTableView`; replaces the delete confirmation dialog, while the grid keeps the mutation, refetch and toast | the generic `ConfirmDeleteDialog` |
+| `onBeforeSubmit` | `(submitter: Element \| null) => void` | `SchemaForm`, through `DataFormPage`, in the Sheet, the Dialog and the standalone page; runs on submit **before validation**, after EntityView's own child-button handling | nothing runs |
 
 **`renderDeleteConfirmation`** receives `DeleteConfirmationProps` (exported from
 `DataTableView.tsx`): the row's `record`, its `displayName` (`''` when the row has
