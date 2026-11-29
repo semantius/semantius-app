@@ -1,7 +1,7 @@
 import { callRpc, getApiConfig } from './apiClient'
 import { getConfig } from './config'
 import { runtimeEnv } from './runtimeEnv'
-import type { FileMeta } from './fileMeta'
+import { hasPendingContent, parseFileMeta, type FileMeta } from './fileMeta'
 
 export interface FileDownloadTarget {
   entity: string
@@ -20,6 +20,27 @@ export function fileDownloadTarget(meta: FileMeta | undefined): FileDownloadTarg
   const id = meta.id == null ? '' : String(meta.id).trim()
   if (!entity || !field || !id) return undefined
   return { entity, id, field }
+}
+
+/**
+ * A catalog `file` value is downloadable only while it is still the saved
+ * file: same storage identity as `previous`, and no write-only `content` of a
+ * replacement that has not been posted yet.
+ */
+export function savedFileDownloadMeta(current: unknown, previous: unknown): FileMeta | undefined {
+  const currentMeta = parseFileMeta(current)
+  if (hasPendingContent(currentMeta)) return undefined
+  const currentTarget = fileDownloadTarget(currentMeta)
+  const previousTarget = fileDownloadTarget(parseFileMeta(previous))
+  if (!currentTarget || !previousTarget) return undefined
+  if (
+    currentTarget.entity !== previousTarget.entity
+    || currentTarget.id !== previousTarget.id
+    || currentTarget.field !== previousTarget.field
+  ) {
+    return undefined
+  }
+  return currentMeta
 }
 
 export type FileUrlHost =
@@ -79,4 +100,41 @@ export async function requestFileDownloadUrl(
     throw new Error('The file URL was missing from the response')
   }
   return prefixSignedFileUrl(relative, fileUrlHostFromConfig())
+}
+
+function clickDownloadLink(href: string, fileName: string) {
+  const a = document.createElement('a')
+  a.href = href
+  a.download = fileName || 'download'
+  a.rel = 'noopener'
+  a.style.display = 'none'
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+}
+
+/**
+ * Start a same-tab download of a signed file URL. Prefers a blob so the
+ * browser never opens a tab; falls back to a hidden iframe when the files
+ * host does not allow CORS (typical on cloud).
+ */
+export async function downloadSignedFile(url: string, fileName: string): Promise<void> {
+  try {
+    const response = await fetch(url)
+    if (!response.ok) throw new Error('The file could not be downloaded')
+    const blob = await response.blob()
+    const objectUrl = URL.createObjectURL(blob)
+    try {
+      clickDownloadLink(objectUrl, fileName)
+    } finally {
+      URL.revokeObjectURL(objectUrl)
+    }
+  } catch {
+    const iframe = document.createElement('iframe')
+    iframe.setAttribute('hidden', '')
+    iframe.setAttribute('aria-hidden', 'true')
+    iframe.src = url
+    document.body.appendChild(iframe)
+    window.setTimeout(() => iframe.remove(), 60_000)
+  }
 }

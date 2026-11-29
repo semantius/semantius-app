@@ -202,8 +202,8 @@ describe('InputFileMeta — persisted file download', () => {
     await bootApp()
   })
 
-  it('shows a download control left of the file name', async () => {
-    render(
+  it('shows a download control left of the input, not inside it', async () => {
+    const { container } = render(
       <AppHarness>
         <FormHarness defaultValues={{ attachment: STORED_FILE }}>
           <InputFileMeta name="attachment" label="Attachment" schema={{ format: 'file' }} />
@@ -212,8 +212,28 @@ describe('InputFileMeta — persisted file download', () => {
     )
 
     const download = await screen.findByRole('button', { name: 'Download the file' })
-    const name = screen.getByText('note.md')
-    expect(download.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const group = container.querySelector('[data-slot="input-group"]')
+    expect(group).not.toBeNull()
+    expect(download.closest('[data-slot="input-group"]')).toBeNull()
+    expect(download.compareDocumentPosition(group!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('hides the download control after a new file is chosen', async () => {
+    const user = userEvent.setup()
+    const { container } = render(
+      <AppHarness>
+        <FormHarness defaultValues={{ attachment: STORED_FILE }}>
+          <InputFileMeta name="attachment" label="Attachment" schema={{ format: 'file' }} />
+        </FormHarness>
+      </AppHarness>,
+    )
+
+    await screen.findByRole('button', { name: 'Download the file' })
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement
+    await user.upload(input, new File(['Hi'], 'other.txt', { type: 'text/plain' }))
+
+    await waitFor(() => expect(screen.getByText('other.txt')).toBeInTheDocument())
+    expect(screen.queryByRole('button', { name: 'Download the file' })).not.toBeInTheDocument()
   })
 
   it('requests a fresh signed URL each time the download control is clicked', async () => {
