@@ -43,6 +43,15 @@ describe('format coverage', () => {
     }
   })
 
+  it('gives the file format a grid column and a picker, not the JSON editor', () => {
+    // Empty is `{}` and a persisted value is a short file_name, so the cell
+    // is useful. The JSON family stays out of the grid; this one does not.
+    expect(controls.file.gridColumn).toBe(true)
+    expect(controls.file.width).toBe('m')
+    expect(controls.file.emptyValue).toBeUndefined()
+    expect(controls.file.control).not.toBe(controls.json.control)
+  })
+
   it('sends an empty value as null for every column that rejects an empty string', () => {
     // date/time/date-time/duration are typed columns, uuid is a UUID column and
     // the two binary formats are BYTEA/TEXT holding encoded bytes. PostgREST

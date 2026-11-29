@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { InputFile } from '../InputFile'
@@ -28,6 +28,17 @@ describe('InputFile', () => {
   it('says there is no file yet', () => {
     renderFile('binary')
     expect(screen.getByText('No file')).toBeInTheDocument()
+  })
+
+  it('opens the picker when the empty field is clicked, not only the icon', async () => {
+    const user = userEvent.setup()
+    const { container } = renderFile('binary')
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement
+    const spy = vi.spyOn(input, 'click')
+
+    await user.click(screen.getByText('No file'))
+
+    expect(spy).toHaveBeenCalled()
   })
 
   it('announces the size once a file is chosen, and encodes bytea as hex', async () => {

@@ -44,4 +44,11 @@ describe('the router context', () => {
 
     expect(rpcQueryKey('get_schema', params)).toEqual(['rpc', 'get_schema', params])
   })
+
+  it('without params is the prefix that invalidates every table schema', () => {
+    // A three-element key with `undefined` is the same length as a per-table
+    // key and would match none of them. The builder omits a missing params
+    // object so a model edit can drop every cached get_schema.
+    expect(rpcQueryKey('get_schema')).toEqual(['rpc', 'get_schema'])
+  })
 })

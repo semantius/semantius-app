@@ -158,7 +158,12 @@ export function createApiHeaders(
   return headers
 }
 
-const SCHEMA_CACHE_TABLES = new Set(['entities', 'fields'])
+/**
+ * Writes to these tables change `get_schema`. The tenant cache
+ * (`refreshSchemaCache`) and the app QueryClient both listen — a field added
+ * on Fields must not sit behind `staleTime: Infinity` on the entity form.
+ */
+export const SCHEMA_CACHE_TABLES = new Set(['entities', 'fields'])
 
 /**
  * Notify the tenant's schema cache endpoint to refresh after data mutations.

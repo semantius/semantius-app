@@ -38,6 +38,7 @@ import { InputUriReference } from './InputUriReference'
 import { InputUrl } from './InputUrl'
 import { InputPassword } from './InputPassword'
 import { InputFile } from './InputFile'
+import { InputFileMeta } from './InputFileMeta'
 import { InputUuid } from './InputUuid'
 import { InputUriTemplate } from './InputUriTemplate'
 import { InputJsonPointer } from './InputJsonPointer'
@@ -119,12 +120,15 @@ export const controls: Record<FormatName, FormatEntry> = {
   icon: { control: InputIcon, width: 'm', gridColumn: true },
   rating: compact(InputNumber),
 
-  // Placeholders: these two are in the catalog, and each control is still to
-  // be specified. Each borrows the entry of the format its value is shaped like,
-  // so that it can be edited and saved without loss in the meantime. A file is
-  // metadata held as a JSON value (it validates the same as json); markdown is
-  // multi-line text. `reference-polymorph` has its own control in Relations.
-  file: jsonEditor,
+  // A file is metadata held as a JSON value (it validates the same as json),
+  // but it is chosen with a picker, not edited as JSON text. Empty is `{}`; a
+  // chosen file is posted with write-only base64 `content`. A persisted value
+  // shows its `file_name`; Clear posts `{}`; picking another file posts new
+  // content. An untouched persisted object is not posted back.
+  file: { control: InputFileMeta, width: 'm', gridColumn: true },
+
+  // Placeholder: markdown is in the catalog and still to be specified. It
+  // borrows the multiline entry so it can be edited and saved without loss.
   markdown: { control: InputTextarea, width: 'w', gridColumn: true },
 
   // Date and time. All three are typed columns that reject an empty string.

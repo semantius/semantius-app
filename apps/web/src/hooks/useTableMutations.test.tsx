@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { renderHook, waitFor } from '@testing-library/react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useCreateRecord, useUpdateRecord, useDeleteRecord } from './useTableMutations'
+import { rpcQueryKey } from './useRpc'
 import { appWrapper, bootApp } from '@/test/appHarness'
 import { disableCollector } from '@/i18n/missing'
 import { TABLE_PREFIX, db, deleteVitestModules, moduleFixture as sharedModuleFixture } from '@/test/moduleFixture'
@@ -275,6 +277,7 @@ describe('useTableMutations', () => {
     it('is refreshed after a mutation on a schema table', async () => {
       const row = await createModule()
       const tableName = `${TABLE_PREFIX}entity_${crypto.randomUUID().slice(0, 8)}`
+      const schemaKey = rpcQueryKey('get_schema', { p_table_name: 'users' })
 
       // Resource timing is the browser's own record of what it fetched — a real
       // observation, and the only one available here: `refreshSchemaCache` calls
@@ -282,8 +285,22 @@ describe('useTableMutations', () => {
       // replaced the global), so a spy on `globalThis.fetch` cannot see it.
       performance.clearResourceTimings()
 
-      const { result } = renderHook(() => useCreateRecord('entities'), { wrapper: appWrapper })
-      result.current.mutate({
+      const { result } = renderHook(
+        () => {
+          const queryClient = useQueryClient()
+          const mutation = useCreateRecord('entities')
+          return { queryClient, mutation }
+        },
+        { wrapper: appWrapper },
+      )
+
+      // The table-route loader caches get_schema with staleTime: Infinity. A
+      // field added on Fields never appears on the entity form unless this
+      // write marks those entries stale.
+      result.current.queryClient.setQueryData(schemaKey, { title: 'cached' })
+      expect(result.current.queryClient.getQueryState(schemaKey)?.isInvalidated).toBe(false)
+
+      result.current.mutation.mutate({
         table_name: tableName,
         singular: 'probe',
         plural: 'probes',
@@ -295,9 +312,9 @@ describe('useTableMutations', () => {
         managed: false,
       })
 
-      await waitFor(() => expect(result.current.isSuccess).toBe(true))
+      await waitFor(() => expect(result.current.mutation.isSuccess).toBe(true))
+      expect(result.current.queryClient.getQueryState(schemaKey)?.isInvalidated).toBe(true)
 
-      // Fired from onSuccess and deliberately not awaited by the hook, so poll.
       // Fired from onSuccess and deliberately not awaited by the hook, so poll.
       // The default one-second budget is too short: the endpoint takes about two
       // seconds to answer, and the entry only lands when it does.
@@ -312,6 +329,25 @@ describe('useTableMutations', () => {
         .toBe(true)
 
       // The entity goes with the module (see the cascade test above).
+    })
+
+    it('does not invalidate get_schema when the table is not a schema table', async () => {
+      const schemaKey = rpcQueryKey('get_schema', { p_table_name: 'users' })
+      const { result } = renderHook(
+        () => {
+          const queryClient = useQueryClient()
+          const mutation = useCreateRecord(TABLE)
+          return { queryClient, mutation }
+        },
+        { wrapper: appWrapper },
+      )
+
+      result.current.queryClient.setQueryData(schemaKey, { title: 'cached' })
+      result.current.mutation.mutate(moduleFixture())
+      await waitFor(() => expect(result.current.mutation.isSuccess).toBe(true))
+
+      expect(result.current.queryClient.getQueryState(schemaKey)?.isInvalidated).toBe(false)
+      expect(result.current.queryClient.getQueryData(schemaKey)).toEqual({ title: 'cached' })
     })
   })
 })
