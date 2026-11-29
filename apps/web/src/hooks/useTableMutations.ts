@@ -1,9 +1,10 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useAuth } from '@/hooks/useAuth'
 import { appError } from '@/lib/appError'
-import { getApiConfig, createApiHeaders, refreshSchemaCache } from '@/lib/apiClient'
+import { getApiConfig, createApiHeaders, refreshSchemaCache, SCHEMA_CACHE_TABLES } from '@/lib/apiClient'
 import { getConfig } from '@/lib/config'
 import { UPSERT_PREFER, UPSERT_QUERY } from '@/lib/postgrest'
+import { rpcQueryKey } from './useRpc'
 import { errorBody } from './useTable'
 
 export interface CreateRecordOptions {
@@ -34,6 +35,28 @@ async function writeFailure(response: Response): Promise<{ transport: Record<str
   const serverError =
     typeof body.message === 'string' && body.message ? new Error(body.message, { cause: transport }) : null
   return { transport, serverError }
+}
+
+/**
+ * After a write: refetch the table's rows, and if this table is the model
+ * (`entities` / `fields`), drop every cached `get_schema`. The table-route
+ * loader keeps those entries for the session (`staleTime: Infinity`); without
+ * this, a field added on Fields never appears on the entity form until reload.
+ * Prefix invalidation, not per-table: a field can land on another schema
+ * (children, references), and a delete often has only the id.
+ */
+function invalidateAfterWrite(queryClient: QueryClient, tableName: string, token: string | null) {
+  queryClient.invalidateQueries({
+    queryKey: ['table', tableName],
+    refetchType: 'active',
+  })
+  if (SCHEMA_CACHE_TABLES.has(tableName)) {
+    queryClient.invalidateQueries({
+      queryKey: rpcQueryKey('get_schema'),
+      refetchType: 'active',
+    })
+  }
+  if (token) refreshSchemaCache(token, getConfig().tenantName, tableName)
 }
 
 /**
@@ -104,13 +127,7 @@ export function useCreateRecord<T = Record<string, unknown>>(
       return Array.isArray(result) ? result[0] : result
     },
     onSuccess: () => {
-      // Invalidate the table query to refetch data
-      // Use refetchType: 'active' to immediately refetch all active queries (e.g., sidebar, main grid)
-      queryClient.invalidateQueries({
-        queryKey: ['table', tableName],
-        refetchType: 'active'
-      })
-      if (token) refreshSchemaCache(token, getConfig().tenantName, tableName)
+      invalidateAfterWrite(queryClient, tableName, token)
     },
   })
 }
@@ -193,13 +210,7 @@ export function useUpdateRecord<T extends Record<string, unknown>>(
       return Array.isArray(result) ? result[0] : result
     },
     onSuccess: () => {
-      // Invalidate the table query to refetch data
-      // Use refetchType: 'active' to immediately refetch all active queries (e.g., sidebar, main grid)
-      queryClient.invalidateQueries({
-        queryKey: ['table', tableName],
-        refetchType: 'active'
-      })
-      if (token) refreshSchemaCache(token, getConfig().tenantName, tableName)
+      invalidateAfterWrite(queryClient, tableName, token)
     },
   })
 }
@@ -267,13 +278,7 @@ export function useDeleteRecord(tableName: string, idField: string = 'id') {
       }
     },
     onSuccess: () => {
-      // Invalidate the table query to refetch data
-      // Use refetchType: 'active' to immediately refetch all active queries (e.g., sidebar, main grid)
-      queryClient.invalidateQueries({
-        queryKey: ['table', tableName],
-        refetchType: 'active'
-      })
-      if (token) refreshSchemaCache(token, getConfig().tenantName, tableName)
+      invalidateAfterWrite(queryClient, tableName, token)
     },
   })
 }

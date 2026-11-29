@@ -12,7 +12,10 @@ import { getApiConfig, callRpc } from '@/lib/apiClient'
  * `get_schema` alongside the hook rather than for it.
  */
 export function rpcQueryKey(rpcName: string, params?: unknown): unknown[] {
-  return ['rpc', rpcName, params]
+  // Omit a missing params object so `rpcQueryKey('get_schema')` is the prefix
+  // that invalidates every table's schema. `['rpc', name, undefined]` is the
+  // same length as a per-table key and would match none of them.
+  return params === undefined ? ['rpc', rpcName] : ['rpc', rpcName, params]
 }
 
 interface UseRpcOptions<TParams = Record<string, unknown>> {
