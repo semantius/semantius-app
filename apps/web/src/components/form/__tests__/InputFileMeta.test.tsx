@@ -202,7 +202,7 @@ describe('InputFileMeta — persisted file download', () => {
     await bootApp()
   })
 
-  it('shows a download control left of the input, not inside it', async () => {
+  it('shows a download control right of the input, not inside it', async () => {
     const { container } = render(
       <AppHarness>
         <FormHarness defaultValues={{ attachment: STORED_FILE }}>
@@ -215,7 +215,9 @@ describe('InputFileMeta — persisted file download', () => {
     const group = container.querySelector('[data-slot="input-group"]')
     expect(group).not.toBeNull()
     expect(download.closest('[data-slot="input-group"]')).toBeNull()
-    expect(download.compareDocumentPosition(group!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(group!.compareDocumentPosition(download) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(download.className).toMatch(/\bsize-6\b/)
+    expect(download.querySelector('svg')).toHaveClass('size-4')
   })
 
   it('hides the download control after a new file is chosen', async () => {
@@ -248,7 +250,12 @@ describe('InputFileMeta — persisted file download', () => {
 
     const download = await screen.findByRole('button', { name: 'Download the file' })
     performance.clearResourceTimings()
-    await user.click(download)
+    const clicking = user.click(download)
+    await waitFor(() => {
+      expect(download).toHaveAttribute('aria-busy', 'true')
+      expect(download.querySelector('svg.animate-spin')).not.toBeNull()
+    })
+    await clicking
 
     await expect
       .poll(

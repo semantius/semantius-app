@@ -1,10 +1,9 @@
 import { useState, type MouseEvent } from 'react'
-import { Download } from 'lucide-react'
+import { Download, Loader2 } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
 import { useT } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { buttonVariants } from '@/components/ui/button'
-import { inputGroupIconButtonClassName } from '@/lib/utils-ext'
 import { fileMetaName, type FileMeta } from '@/lib/fileMeta'
 import { fileDownloadTarget, requestFileDownloadUrl, downloadSignedFile } from '@/lib/fileUrl'
 
@@ -12,9 +11,9 @@ import { fileDownloadTarget, requestFileDownloadUrl, downloadSignedFile } from '
  * Download control for a persisted catalog `file` value.
  *
  * The signed URL expires, so every click asks `get_file_url` for a new one
- * rather than storing an href on the control. The file is then pulled as a
- * blob (or a hidden iframe if the files host blocks CORS) so the click never
- * opens a blank tab.
+ * rather than storing an href on the control. While that request is in
+ * flight the download glyph is replaced by a spinner — the wait is otherwise
+ * silent. Same 24px target and 16px glyph as the file field's upload button.
  */
 export function FileDownloadButton({
   meta,
@@ -48,16 +47,22 @@ export function FileDownloadButton({
     <button
       type="button"
       aria-label={t('Download the file')}
-      disabled={busy || !token}
+      aria-busy={busy || undefined}
+      disabled={!token}
       onClick={handleClick}
       className={cn(
         buttonVariants({ variant: 'ghost' }),
-        inputGroupIconButtonClassName,
-        'shrink-0 text-muted-foreground hover:text-foreground',
+        // Match FileInput's InputGroupButton size="icon-xs": 24px box, 16px
+        // glyph (Button default size-4). Do not use Button size="icon-xs":
+        // that forces a 12px glyph, smaller than the upload icon inside.
+        'size-6 shrink-0 rounded-xl p-0 text-muted-foreground hover:text-foreground',
+        busy && 'pointer-events-none',
         className,
       )}
     >
-      <Download aria-hidden="true" />
+      {busy
+        ? <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+        : <Download aria-hidden="true" className="size-4" />}
     </button>
   )
 }

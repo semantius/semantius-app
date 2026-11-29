@@ -113,12 +113,28 @@ function clickDownloadLink(href: string, fileName: string) {
   a.remove()
 }
 
+function downloadViaHiddenIframe(url: string) {
+  const iframe = document.createElement('iframe')
+  iframe.setAttribute('hidden', '')
+  iframe.setAttribute('aria-hidden', 'true')
+  iframe.src = url
+  document.body.appendChild(iframe)
+  window.setTimeout(() => iframe.remove(), 60_000)
+}
+
 /**
- * Start a same-tab download of a signed file URL. Prefers a blob so the
- * browser never opens a tab; falls back to a hidden iframe when the files
- * host does not allow CORS (typical on cloud).
+ * Start a same-tab download of a signed file URL.
+ *
+ * Self-hosted files are same-origin (or CORS-enabled) so we fetch a blob and
+ * click a download link. Cloud files live on `<tenant>.semantius.cloud` with
+ * no CORS, so a blob fetch would hang and then fail — that is the pause
+ * before Save As. Cloud goes straight to a hidden iframe.
  */
 export async function downloadSignedFile(url: string, fileName: string): Promise<void> {
+  if (fileUrlHostFromConfig().cloud) {
+    downloadViaHiddenIframe(url)
+    return
+  }
   try {
     const response = await fetch(url)
     if (!response.ok) throw new Error('The file could not be downloaded')
@@ -130,11 +146,6 @@ export async function downloadSignedFile(url: string, fileName: string): Promise
       URL.revokeObjectURL(objectUrl)
     }
   } catch {
-    const iframe = document.createElement('iframe')
-    iframe.setAttribute('hidden', '')
-    iframe.setAttribute('aria-hidden', 'true')
-    iframe.src = url
-    document.body.appendChild(iframe)
-    window.setTimeout(() => iframe.remove(), 60_000)
+    downloadViaHiddenIframe(url)
   }
 }

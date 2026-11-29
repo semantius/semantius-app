@@ -112,8 +112,8 @@ export function InputFileMeta({
           <div className="pt-2 space-y-1">
             <FormLabel htmlFor={name} label={label} description={description} required={required} error={!!error} />
             <div className="flex items-center gap-1">
-              {savedMeta && <FileDownloadButton meta={savedMeta} />}
               <div className="min-w-0 flex-1">{control}</div>
+              {savedMeta && <FileDownloadButton meta={savedMeta} />}
             </div>
             <FormDescription name={name} description={description} error={error} />
             <FormError name={name} error={error} />
