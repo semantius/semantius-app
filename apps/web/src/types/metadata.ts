@@ -131,6 +131,16 @@ export interface ChildRelation {
   label_column: string
 }
 
+/** An attachable entity listed on a target's `get_schema` `attachables` array. */
+export interface Attachable {
+  entity_name: string
+  singular_label: string
+  plural_label: string
+  icon_name?: string
+  view_permission?: string
+  edit_permission?: string
+}
+
 // Entity metadata with JSON Schema support
 export interface EntityMetadata {
   $schema?: string
@@ -144,7 +154,8 @@ export interface EntityMetadata {
   required?: string[]
   table?: SemSchemaTable
   children?: ChildRelation[]
-  
+  attachables?: Attachable[]
+
   // Legacy fields for backward compatibility
   table_name?: string
   label?: string

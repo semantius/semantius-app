@@ -363,7 +363,9 @@ interface SchemaFormProps {
    * leftover width is at least 380px, otherwise below the fields and above
    * Submit. Omitted on forms that have no attachables, so the Submit bar still
    * sits directly under the last field. A ReactNode, not a callback: the parent
-   * already has the record and the slot is inside FormProvider.
+   * already has the record and the slot is inside FormProvider. Create mode
+   * never shows it — there is no target row to attach to — even if a parent
+   * passes the slot.
    */
   attachables?: React.ReactNode
 }
@@ -593,6 +595,7 @@ function AttachablesLayout({
 
 export function SchemaForm({ schema, initialValue, onSubmit, formMode = 'edit', id, onBeforeSubmit, onAfterSubmit, parentField, footerContent, attachables }: SchemaFormProps) {
   const t = useT()
+  const attachablesSlot = formMode === 'create' ? undefined : attachables
   // The Ajv message localizer is keyed by language, not by the formatting
   // locale: a validation message is prose, so it follows the catalog.
   const language = useLanguage()
@@ -993,7 +996,7 @@ export function SchemaForm({ schema, initialValue, onSubmit, formMode = 'edit', 
     },
   }
 
-  const formWidthClass = attachables != null ? 'w-full' : 'max-w-[1250px]'
+  const formWidthClass = attachablesSlot != null ? 'w-full' : 'max-w-[1250px]'
 
   return (
     <FormProvider value={formContextValue}>
@@ -1138,8 +1141,8 @@ export function SchemaForm({ schema, initialValue, onSubmit, formMode = 'edit', 
         }}
       </form.Subscribe>
 
-      <AttachablesLayout attachables={attachables} label={t('Attachables')}>
-      <div className={attachables != null ? 'grid-container max-w-[1250px]' : 'grid-container'}>
+      <AttachablesLayout attachables={attachablesSlot} label={t('Attachables')}>
+      <div className={attachablesSlot != null ? 'grid-container max-w-[1250px]' : 'grid-container'}>
         <div className="grid-custom">
           {Object.entries(properties).map(([key, propSchema]) => {
             if (typeof propSchema !== 'object') return null
