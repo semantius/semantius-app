@@ -333,10 +333,16 @@ function resolvedInputMode(
 interface SchemaFormProps {
   schema: SchemaObject
   initialValue?: Record<string, any>
-  onSubmit?: (value: Record<string, any>) => void
+  onSubmit?: (value: Record<string, any>) => void | Promise<void>
   formMode?: FormMode
   id?: string
   onBeforeSubmit?: (submitter: Element | null) => void
+  /**
+   * Runs after a valid submit has been handed to `onSubmit` and that call has
+   * settled without throwing. A failed save (the mutation rejected) does not
+   * fire it. Used by the entities/fields overrides to drop cached `get_schema`.
+   */
+  onAfterSubmit?: () => void
   /**
    * Field name injected via _pf/_pv URL params (parent relationship pre-fill).
    * Unlike regular readonly fields that are skipped in create mode, this field is
@@ -549,7 +555,7 @@ function getWidthClasses(width: string): string {
   }
 }
 
-export function SchemaForm({ schema, initialValue, onSubmit, formMode = 'edit', id, onBeforeSubmit, parentField, footerContent }: SchemaFormProps) {
+export function SchemaForm({ schema, initialValue, onSubmit, formMode = 'edit', id, onBeforeSubmit, onAfterSubmit, parentField, footerContent }: SchemaFormProps) {
   const t = useT()
   // The Ajv message localizer is keyed by language, not by the formatting
   // locale: a validation message is prose, so it follows the catalog.
@@ -913,8 +919,14 @@ export function SchemaForm({ schema, initialValue, onSubmit, formMode = 'edit', 
         delete cleanedValue[key]
       }
 
-      // Only call onSubmit when validation passes (with cleaned data)
-      onSubmit?.(cleanedValue)
+      // Only call onSubmit when validation passes (with cleaned data). Await
+      // it so onAfterSubmit runs after the save, not before the mutation lands.
+      try {
+        await onSubmit?.(cleanedValue)
+      } catch {
+        return
+      }
+      onAfterSubmit?.()
     },
   })
 

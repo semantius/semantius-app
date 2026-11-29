@@ -6,6 +6,9 @@ import { formatNumberForDisplay, resolvePrecision } from '@/lib/number-format'
 import { resolveControl } from '@/components/form/resolveControl'
 import { formatDateForDisplay, isDateFormat } from '@/lib/date-format'
 import { fileMetaGridLabel, fileMetaName, parseFileMeta } from '@/lib/fileMeta'
+import { isSkippedGridColumn } from '@/lib/gridColumns'
+import { fileDownloadTarget } from '@/lib/fileUrl'
+import { FileDownloadButton } from '@/components/ui-ext/file-download'
 import { enumEntries, enumEntry, enumLabel, useFormattingLocale, useT, type TranslateFn } from '@/i18n'
 import { useTable } from '@/hooks/useTable'
 import { useUpdateRecord } from '@/hooks/useTableMutations'
@@ -750,7 +753,7 @@ export function DataTableView({
     const keys: string[] = []
     for (const [key, property] of Object.entries(metadata.properties)) {
       if (excludeColumns.includes(key)) continue
-      if (key.startsWith('_') || key.endsWith('_at')) continue
+      if (isSkippedGridColumn(key)) continue
       if (property.ctype === 'fk_label' || property.ctype === '_label') continue
       if (key.includes('[[Prototype]]')) continue
       keys.push(key)
@@ -766,7 +769,7 @@ export function DataTableView({
 
     for (const [key, property] of Object.entries(metadata.properties)) {
       if (excludeColumns.includes(key)) continue
-      if (key.startsWith('_') || key.endsWith('_at')) continue
+      if (isSkippedGridColumn(key)) continue
       // Synthetic label companions (get_schema emits fk_label/_label as properties).
       // The owning reference column renders the label, so these must not become
       // their own columns — otherwise each reference shows twice, and the companion
@@ -947,15 +950,18 @@ export function DataTableView({
           }
 
           if (property.format === 'file') {
-            const full = fileMetaName(parseFileMeta(value))
+            const meta = parseFileMeta(value)
+            const full = fileMetaName(meta)
             const text = full ? fileMetaGridLabel(full) : '-'
+            const downloadable = Boolean(meta && fileDownloadTarget(meta))
             return (
               <div
-                className="whitespace-nowrap overflow-hidden text-ellipsis"
+                className="flex items-center gap-1 whitespace-nowrap overflow-hidden"
                 style={truncateStyle ?? { maxWidth: FILE_COL_MAX_PX - 24 }}
                 title={full || undefined}
               >
-                {text}
+                {downloadable && meta && <FileDownloadButton meta={meta} />}
+                <span className="min-w-0 truncate">{text}</span>
               </div>
             )
           }

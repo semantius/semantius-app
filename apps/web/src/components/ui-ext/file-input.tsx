@@ -126,32 +126,40 @@ export function FileInput({
       </InputGroupAddon>
 
       {/* The only place the field's contents are described, so it announces on
-          its own when a file is chosen or cleared. */}
+          its own when a file is chosen or cleared. Catalog `file` download
+          sits outside this group; a blob URL here is only for bytes this
+          control already holds (binary / byte). */}
       <InputGroupText
         aria-live="polite"
         title={displayText || undefined}
-        className={cn('min-w-0 flex-1 truncate px-1', openOnSurfaceClick && 'cursor-pointer')}
+        className={cn('min-w-0 flex-1 gap-1 px-1', openOnSurfaceClick && 'cursor-pointer')}
       >
-        {displayText
-          || (hasBytes && bytes ? formatByteSize(bytes.length, locale) : t('No file'))}
-      </InputGroupText>
-
-      <InputGroupAddon align="inline-end">
         {href && (
           <a
             href={href}
             download={downloadName}
             onClick={(e) => e.stopPropagation()}
-            className="flex size-6 items-center justify-center rounded-xl hover:bg-accent [&>svg]:size-3.5"
+            className="flex size-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground [&>svg]:h-3 [&>svg]:w-3"
           >
             <Download aria-hidden="true" />
             <span className="sr-only">{t('Download the file')}</span>
           </a>
         )}
+        <span className="min-w-0 truncate">
+          {displayText
+            || (hasBytes && bytes ? formatByteSize(bytes.length, locale) : t('No file'))}
+        </span>
+      </InputGroupText>
+
+      <InputGroupAddon align="inline-end">
         {canClear && (
-          <InputGroupButton
-            size="icon-xs"
+          // Same size and hover/focus reveal as a reference field's Clear
+          // (api-select): size-6 box, 12px X, invisible until the group is
+          // hovered, focused, or this button itself is focused.
+          <button
+            type="button"
             aria-label={hasPendingName ? t('Clear selection') : t('Remove the file')}
+            className="flex size-6 shrink-0 items-center justify-center rounded-sm opacity-0 transition-opacity focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring group-hover/input-group:opacity-100 group-focus-within/input-group:opacity-100"
             onClick={() => {
               onClear()
               // Focus would otherwise land on <body>: this button unmounts with
@@ -159,8 +167,10 @@ export function FileInput({
               uploadRef.current?.focus()
             }}
           >
-            {hasPendingName ? <X aria-hidden="true" /> : <Trash2 aria-hidden="true" />}
-          </InputGroupButton>
+            {hasPendingName
+              ? <X className="opacity-50 hover:opacity-100 h-3 w-3" aria-hidden="true" />
+              : <Trash2 className="opacity-50 hover:opacity-100 h-3 w-3" aria-hidden="true" />}
+          </button>
         )}
       </InputGroupAddon>
     </InputGroup>

@@ -2,6 +2,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useT } from '@/i18n'
 import type { EntityMetadata } from '@/types/metadata'
 import { resolveControl } from '@/components/form/resolveControl'
+import { isSkippedGridColumn } from '@/lib/gridColumns'
 
 /**
  * Loading placeholder for the dynamic entity views — the route's
@@ -127,7 +128,7 @@ function skeletonColumns(metadata?: EntityMetadata): readonly string[] {
 
   let count = 0
   for (const [key, property] of Object.entries(properties)) {
-    if (key.startsWith('_') || key.endsWith('_at')) continue
+    if (isSkippedGridColumn(key)) continue
     if (property.ctype === 'fk_label' || property.ctype === '_label') continue
     // Same rule as the grid itself, read from the same place, so the skeleton
     // cannot count a different number of columns than the table that replaces it.
