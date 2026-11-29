@@ -242,12 +242,15 @@ export function EntityView({ moduleId: _moduleId, table_name: _table_name, recor
   const escapedViewName = view_name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
   const children: ChildRelation[] = metadata.children || []
-  // 'auto' resolves to 'page' when the entity has child relations — a record with
-  // children is a hub the user drills down from, and the standalone page gives it a
-  // stable URL to come back to. Without children it is an overlay sidebar (wide or
-  // narrow, see useWideSidebar below). An explicit edit_mode is taken as given.
+  // 'auto' resolves to 'page' when the entity has child relations or attachables —
+  // a record with either is a hub the user works from, and the standalone page
+  // gives it a stable URL to come back to. With neither it is an overlay sidebar
+  // (wide or narrow, see useWideSidebar below). An explicit edit_mode is taken as
+  // given.
+  const hasAttachables = (metadata.attachables?.length ?? 0) > 0
   const editMode = metadata.table?.edit_mode || 'auto'
-  const effectiveEditMode = editMode === 'auto' && children.length > 0 ? 'page' : editMode
+  const effectiveEditMode =
+    editMode === 'auto' && (children.length > 0 || hasAttachables) ? 'page' : editMode
 
   // Read parent-filter params from URL
   const { _pf, _pv } = useSearch({
@@ -421,11 +424,12 @@ export function EntityView({ moduleId: _moduleId, table_name: _table_name, recor
   // (open-state detection + open-width capture computed above the early return)
 
   // Determine overlay display mode based on edit_mode from schema metadata.
-  // 'auto' (or unset) without children, and 'sidebar': a sidebar — wide (two-column)
-  //   on large screens with many fields, narrow otherwise.
+  // 'auto' (or unset) without children or attachables, and 'sidebar': a sidebar —
+  //   wide (two-column) on large screens with many fields, narrow otherwise.
   // 'modal': always use modal.
-  // 'page' (and 'auto' with children): not applicable here (handled by isStandalone
-  //   above) — unless an overlay URL is opened directly, which then shows the sidebar.
+  // 'page' (and 'auto' with children or attachables): not applicable here (handled
+  //   by isStandalone above) — unless an overlay URL is opened directly, which then
+  //   shows the sidebar.
   //
   // "Large screen" is the Tailwind `lg` breakpoint (>= 1024px), measured against the
   // viewport width captured when the overlay opened (openWidth).
@@ -606,7 +610,8 @@ export function EntityView({ moduleId: _moduleId, table_name: _table_name, recor
         </SheetContent>
       </Sheet>
 
-      {/* Modal for viewing/editing record - used when field count >= 10 on wide screens */}
+      {/* Dialog for viewing/editing a record — only when edit_mode is 'modal'. Field
+          count and screen width do not choose it; they only size the sidebar. */}
       <Dialog open={useModal && isOpen} onOpenChange={(open) => !open && handleClose()}>
         {/* pb-0: the form's sticky footer must sit flush with the scroll edge — see the
             StickyContainer note. The dialog's base p-6 bottom padding would otherwise make

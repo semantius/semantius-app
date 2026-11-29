@@ -84,7 +84,8 @@ describe('EntityView — the generic delete confirmation', () => {
  * it opens in the sidebar, wide on this project's 1280px viewport; `roles` has
  * children, so in `auto` it opens on the standalone page. Every entity on the
  * test tenant is `auto` — the explicit `sidebar` case sets the one field the
- * component reads on the real schema.
+ * component reads on the real schema, and the attachables case adds the one
+ * array it reads to `modules`, which has no children to send it there anyway.
  */
 describe('EntityView — edit_mode', () => {
   let fixture: ReturnType<typeof moduleFixture>
@@ -165,6 +166,34 @@ describe('EntityView — edit_mode', () => {
     // The page, not an overlay: the record's child buttons are on it and no dialog opened.
     await screen.findByRole('button', { name: `${roles.children![0].plural_label_parent || roles.children![0].plural_label}...` })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('auto with attachables opens the record on the standalone page', async () => {
+    expect(modules.table?.edit_mode || 'auto').toBe('auto')
+    expect(modules.children ?? []).toHaveLength(0)
+    const withAttachables: EntityMetadata = {
+      ...modules,
+      attachables: [{ entity_name: 'notes', singular_label: 'Note', plural_label: 'Notes' }],
+    }
+
+    const ui = userEvent.setup()
+    const { router } = renderInApp(
+      <EntityView moduleId="admin" table_name="modules" recordId="" metadata={withAttachables} />,
+      { initialEntries: ['/admin/modules'], anyPath: true },
+    )
+    const link = within(await findRow(fixture.module_name)).getByRole('link', { name: fixture.module_name })
+    expect(link.getAttribute('href')).toMatch(/^\/admin\/modules\/[^/]+\/view$/)
+    await ui.click(link)
+
+    await waitFor(() => expect(router.history.location.pathname).toMatch(/^\/admin\/modules\/[^/]+\/view$/))
+    // The page, not an overlay: the attachables tab is on it and no dialog opened.
+    await screen.findByRole('tab', { name: 'Notes' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('auto with an empty attachables array still opens the sidebar', async () => {
+    const width = await openFixtureRecord({ ...modules, attachables: [] })
+    expect(width).toBe(900)
   })
 })
 
