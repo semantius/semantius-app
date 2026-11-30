@@ -49,13 +49,23 @@ describe('AttachableEntity records', () => {
     const table = panel.querySelector('table')
     expect(empty || table).toBeTruthy()
 
+    const attachableSchema = await callRpc<EntityMetadata>(
+      'get_schema',
+      { p_table_name: first.entity_name },
+      testToken(),
+    )
+    const orderColumn = attachableSchema.table?.order_column
+    const attachableId = attachableSchema.table?.id_column || 'id'
+    const expectedOrder = orderColumn ? `${orderColumn}.asc` : `${attachableId}.desc`
+
     await waitFor(() => {
       const requested = fetchSpy.mock.calls.some(([input]) => {
         const url = String(input)
         return (
           url.includes(`/${first.entity_name}?`) &&
           url.includes(`${first.entity_name}_links!inner()`) &&
-          url.includes(`${first.entity_name}_links.attached_to=eq.`)
+          url.includes(`${first.entity_name}_links.attached_to=eq.`) &&
+          url.includes(`order=${expectedOrder}`)
         )
       })
       expect(requested).toBe(true)

@@ -50,7 +50,6 @@ export function AttachableEntity({
 
   const schema = schemaQuery.data
   const idColumn = schema?.table?.id_column || 'id'
-  const hasCreatedAt = Boolean(schema?.properties && 'created_at' in schema.properties)
 
   const extraSelect = useMemo(
     () => [attachableLinksEmbed(attachable.entity_name)],
@@ -59,10 +58,6 @@ export function AttachableEntity({
   const extraFilters = useMemo(
     () => (parentRef ? [attachableAttachedToFilter(attachable.entity_name, parentRef)] : []),
     [attachable.entity_name, parentRef],
-  )
-  const initialSorting = useMemo(
-    () => (hasCreatedAt ? [{ id: 'created_at', desc: true }] : undefined),
-    [hasCreatedAt],
   )
 
   const emptyIcon = (
@@ -104,7 +99,6 @@ export function AttachableEntity({
         syncUrl={false}
         extraSelect={extraSelect}
         extraFilters={extraFilters}
-        initialSorting={initialSorting}
         excludeColumns={['attached_to']}
         emptyMessage={emptyMessage}
         emptyIcon={emptyIcon}
