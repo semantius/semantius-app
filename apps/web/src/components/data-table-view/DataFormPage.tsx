@@ -19,9 +19,14 @@ interface DataFormPageProps {
   formId?: string
   onBeforeSubmit?: (submitter: Element | null) => void
   onAfterSubmit?: () => void
+  /**
+   * Merged into a create body only. The attachable panel uses this for
+   * `attached_to` — never sent on an update (91025).
+   */
+  createExtras?: Record<string, unknown>
 }
 
-export function DataFormPage({ schema, recordId, onClose, formMode, formId, onBeforeSubmit, onAfterSubmit }: DataFormPageProps) {
+export function DataFormPage({ schema, recordId, onClose, formMode, formId, onBeforeSubmit, onAfterSubmit, createExtras }: DataFormPageProps) {
   const t = useT()
   const tableName = schema.table?.table_name
   const idColumn = schema.table?.id_column
@@ -93,7 +98,10 @@ export function DataFormPage({ schema, recordId, onClose, formMode, formId, onBe
         })
       } else {
         // Create new record
-        created = await createRecord.mutateAsync(value) as Record<string, unknown> | undefined
+        created = await createRecord.mutateAsync({
+          ...value,
+          ...createExtras,
+        }) as Record<string, unknown> | undefined
         const labelValue = labelColumn && created ? String(created[labelColumn] || '') : ''
         // Two sentences, not one with the name appended: where the name sits in
         // "Customer Acme created" is a property of the language, not of a space.
@@ -176,7 +184,13 @@ export function DataFormPage({ schema, recordId, onClose, formMode, formId, onBe
       parentField={parentField}
       footerContent={mutationError}
       attachables={
-        panelAttachables.length > 0 ? <AttachablesPanel attachables={panelAttachables} /> : undefined
+        panelAttachables.length > 0 ? (
+          <AttachablesPanel
+            attachables={panelAttachables}
+            parentEntityName={tableName}
+            parentRecordId={recordId}
+          />
+        ) : undefined
       }
     />
   )

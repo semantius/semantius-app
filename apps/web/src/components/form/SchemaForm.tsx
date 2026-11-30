@@ -3,6 +3,7 @@ import { revalidateLogic, useForm } from '@tanstack/react-form'
 import { validateData } from 'sem-schema'
 import { assertSupportedFormats, resolveControl } from './resolveControl'
 import { generateDefaultValue, isSyntheticLabelField } from './formDefaults'
+import { isAttachableWriteGuardField } from './attachables'
 import { isEmptyFileMeta, isPersistedFileMeta, parseFileMeta } from '@/lib/fileMeta'
 import { withRuleContext, type RecordContext } from '@/lib/ruleContext'
 import { modelDefault } from '@/lib/modelDefaults'
@@ -283,6 +284,9 @@ function renderedInputMode(
   // key that links this child record to its parent and must not be visible or
   // editable by the user.
   if (key === parentField) return 'hidden'
+  // The parent link is injected on create (`attached_to`) and must never be
+  // edited; `is_parent` is database-owned. Neither is a field the user fills.
+  if (isAttachableWriteGuardField(key)) return null
   // input_type_rule (JsonLogic) overrides the static schema inputMode when it
   // evaluates to a valid InputMode against current form values. A derived
   // ctype (rollup / computed / computed_label) still maps `default` or
@@ -689,6 +693,7 @@ export function SchemaForm({ schema, initialValue, onSubmit, formMode = 'edit', 
         // makes PostgREST reject the whole write with PGRST204. They're also
         // 'readonly', so in edit mode they would otherwise be submitted.
         if (isSyntheticLabelField(propSchema)) return false
+        if (isAttachableWriteGuardField(key)) return false
         // The server owns a derived value: a hidden or readonly one is left out
         // like a disabled one. See DERIVED_CTYPES.
         if (isDerivedCtype(propSchema)) return false
@@ -1007,7 +1012,12 @@ export function SchemaForm({ schema, initialValue, onSubmit, formMode = 'edit', 
         onSubmit={(e) => {
           e.preventDefault()
           e.stopPropagation()
-          onBeforeSubmit?.((e.nativeEvent as SubmitEvent).submitter)
+          const submitter = (e.nativeEvent as SubmitEvent).submitter
+          // The attachables panel lives inside this <form> so it can sit
+          // beside the fields and still above Submit. A button in the nested
+          // grid (pagination, sort, Add) would otherwise save the parent.
+          if (submitter instanceof Element && submitter.closest('.attachables-panel')) return
+          onBeforeSubmit?.(submitter)
           // Every attempt starts with no submit errors. TanStack Form re-runs
           // the validators of MOUNTED fields only, and `handleSubmit` stops
           // before our onSubmit while any field meta holds an error — so an
@@ -1151,6 +1161,7 @@ export function SchemaForm({ schema, initialValue, onSubmit, formMode = 'edit', 
             // columns — don't render them as form fields (mirrors the grid renderers,
             // and avoids a duplicate label field beside the real reference field).
             if (isSyntheticLabelField(propSchema)) return null
+            if (isAttachableWriteGuardField(key)) return null
 
             const inputTypeRule = (propSchema as any).input_type_rule
 

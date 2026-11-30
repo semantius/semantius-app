@@ -425,6 +425,15 @@
   height: 380px;
   background-color: darkgreen;
 }
+
+.attachables-panel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 380px;
+  min-height: 380px;
+  overflow: hidden;
+}
 /* 2.2.2 Pause, Stop, Hide — respect a reduced-motion preference.
    Nothing in `src/` carried a `motion-reduce:` variant, and the app animates
    indefinitely in at least one place a user cannot escape: `ui/skeleton.tsx`
