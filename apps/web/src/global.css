@@ -426,14 +426,12 @@
   background-color: darkgreen;
 }
 
-/* Floor of 380px so an empty tab still has a panel. Height follows the
-   attached records — a fixed height plus overflow:hidden clipped the grid
-   and pagination as soon as more than a couple of rows loaded. */
+/* 380px is the leftover-width column and the green placeholder only.
+   The real panel is as tall as its slot — the grid, empty state, or skeleton. */
 .attachables-panel {
   display: flex;
   flex-direction: column;
   width: 100%;
-  min-height: 380px;
 }
 /* 2.2.2 Pause, Stop, Hide — respect a reduced-motion preference.
    Nothing in `src/` carried a `motion-reduce:` variant, and the app animates
