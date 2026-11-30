@@ -116,7 +116,7 @@ export function AttachableEntity({
   }
 
   return (
-    <div data-slot="attachable-entity" className="flex h-full min-h-0 flex-col gap-2">
+    <div data-slot="attachable-entity" className="flex flex-col gap-2">
       {canEdit && parentRef && schema ? (
         <div className="flex shrink-0 justify-end">
           <Button type="button" size="sm" onClick={() => setForm({ mode: 'create' })}>
@@ -125,7 +125,7 @@ export function AttachableEntity({
           </Button>
         </div>
       ) : null}
-      <div className="min-h-0 flex-1 overflow-auto">{body}</div>
+      <div>{body}</div>
       <Dialog open={form !== null} onOpenChange={(open) => { if (!open) setForm(null) }}>
         <DialogContent
           className="w-full max-w-[90vw] sm:max-w-[800px] max-h-[90vh] overflow-y-auto pb-0"

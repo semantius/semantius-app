@@ -57,7 +57,7 @@ export function AttachablesPanel({
       onValueChange={(value) => {
         if (typeof value === 'string' && value) setActive(value)
       }}
-      className="flex h-full min-h-0 w-full flex-col"
+      className="flex w-full flex-col"
     >
       <TabsList variant="line" className="shrink-0">
         {attachables.map((attachable) => (
@@ -73,7 +73,7 @@ export function AttachablesPanel({
         <TabsContent
           key={attachable.entity_name}
           value={attachable.entity_name}
-          className="min-h-0 flex-1 overflow-hidden"
+          className="flex-1"
         >
           {attachable.entity_name === activeAttachable.entity_name ? (
             canonicalQuery.error ? (
