@@ -425,6 +425,14 @@
   height: 380px;
   background-color: darkgreen;
 }
+
+/* 380px is the leftover-width column and the green placeholder only.
+   The real panel is as tall as its slot — the grid, empty state, or skeleton. */
+.attachables-panel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
 /* 2.2.2 Pause, Stop, Hide — respect a reduced-motion preference.
    Nothing in `src/` carried a `motion-reduce:` variant, and the app animates
    indefinitely in at least one place a user cannot escape: `ui/skeleton.tsx`

@@ -175,6 +175,25 @@ export interface DataTableViewProps {
    * keeps the mutation, refetch and toast.
    */
   renderDeleteConfirmation?: (props: DeleteConfirmationProps) => React.ReactNode
+  /**
+   * Extra PostgREST `select` fragments appended to the schema select (for
+   * example `comments_links!inner()`). Used by the attachable panel to keep
+   * only rows linked to the parent record.
+   */
+  extraSelect?: string[]
+  /**
+   * Extra PostgREST query parameters ANDed with the grid's own filters
+   * (for example `comments_links.attached_to=eq.customers%3AALFKI`).
+   */
+  extraFilters?: string[]
+  /**
+   * When false, the grid does not read or write URL search params (page, sort,
+   * filters, `_pf`/`_pv`). Embeds such as the attachable panel must not steal
+   * the host page's query string.
+   */
+  syncUrl?: boolean
+  /** Initial sort, when the default (order_column, else primary key desc) is wrong. */
+  initialSorting?: SortingState
 }
 
 /** JSON Schema `type` unwrapped to a single name (`["integer","null"]` → `"integer"`). */
@@ -382,6 +401,10 @@ export function DataTableView({
   excludeColumns = [],
   getRowMenuItems,
   renderDeleteConfirmation,
+  extraSelect,
+  extraFilters,
+  syncUrl = true,
+  initialSorting,
 }: DataTableViewProps) {
   const tableMetadata = metadata.table as TableMetadata | undefined
 
@@ -408,7 +431,7 @@ export function DataTableView({
   // Default ordering: by the order_column (handled in the query as an appended
   // order term, so sorting state stays empty), else newest-first by primary key.
   const defaultSorting = (): SortingState =>
-    orderColumn ? [] : [{ id: primaryKeyColumn, desc: true }]
+    initialSorting ?? (orderColumn ? [] : [{ id: primaryKeyColumn, desc: true }])
 
   // --- URL search params (read-only, truth comes from our state) ---
   const searchParams = useSearch({
@@ -437,11 +460,12 @@ export function DataTableView({
 
   // --- Controlled state: all owned here, synced to URL ---
   const [pagination, setPaginationState] = useState<PaginationState>(() => ({
-    pageIndex: searchParams.page ? searchParams.page - 1 : 0,
-    pageSize: searchParams.pageSize || getDefaultPageSize(),
+    pageIndex: syncUrl && searchParams.page ? searchParams.page - 1 : 0,
+    pageSize: (syncUrl && searchParams.pageSize) || getDefaultPageSize(),
   }))
 
   const [sorting, setSortingState] = useState<SortingState>(() => {
+    if (!syncUrl) return defaultSorting()
     const col = searchParams.sortBy
     const exists = col && metadata.properties?.[col]
     return exists
@@ -451,32 +475,33 @@ export function DataTableView({
 
   // extFilters = all niko-table filter rows (AND + OR), server-side, in URL
   const [extFilters, setExtFilters] = useState<ExtendedColumnFilter<RecordType>[]>(
-    () => parseFiltersFromURL(searchParams.filters) as ExtendedColumnFilter<RecordType>[]
+    () => (syncUrl ? parseFiltersFromURL(searchParams.filters) : []) as ExtendedColumnFilter<RecordType>[]
   )
 
   // searchText = global search box, server-side (or= ilike across text cols), in URL
-  const [searchText, setSearchText] = useState<string>(searchParams.search || '')
+  const [searchText, setSearchText] = useState<string>(syncUrl ? (searchParams.search || '') : '')
 
   // Reset state when the underlying table changes (navigation between routes)
   useEffect(() => {
     setPaginationState({
-      pageIndex: searchParams.page ? searchParams.page - 1 : 0,
-      pageSize: searchParams.pageSize || getDefaultPageSize(),
+      pageIndex: syncUrl && searchParams.page ? searchParams.page - 1 : 0,
+      pageSize: (syncUrl && searchParams.pageSize) || getDefaultPageSize(),
     })
-    const col = searchParams.sortBy
+    const col = syncUrl ? searchParams.sortBy : undefined
     const exists = col && metadata.properties?.[col]
     setSortingState(
       exists
         ? [{ id: col, desc: searchParams.sortOrder === 'desc' }]
         : defaultSorting()
     )
-    setExtFilters(parseFiltersFromURL(searchParams.filters) as ExtendedColumnFilter<RecordType>[])
-    setSearchText(searchParams.search || '')
+    setExtFilters(syncUrl ? parseFiltersFromURL(searchParams.filters) as ExtendedColumnFilter<RecordType>[] : [])
+    setSearchText(syncUrl ? (searchParams.search || '') : '')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tableName])
 
   // --- Sync ALL state to URL whenever any piece changes ---
   useEffect(() => {
+    if (!syncUrl) return
     const targetPage = pagination.pageIndex + 1
     const targetPageSize = pagination.pageSize
     const targetSortBy = sorting[0]?.id
@@ -520,12 +545,13 @@ export function DataTableView({
   // order — the appended order_column.asc still governs (e.g. fields filtered to
   // one table_name, sorted by table_name).
   const parentFilterColumn = useMemo(() => {
+    if (!syncUrl) return ''
     const pf = searchParams._pf
     const pv = searchParams._pv
     if (!pf || pv === undefined || pv === '') return ''
     const dot = pf.indexOf('.')
     return dot >= 0 ? pf.slice(dot + 1) : pf
-  }, [searchParams._pf, searchParams._pv])
+  }, [searchParams._pf, searchParams._pv, syncUrl])
 
   // Drag reordering needs the rows to actually be in order_column order. That holds
   // when there is no sort, or every sort column is the order_column itself or the
@@ -544,6 +570,9 @@ export function DataTableView({
     let selectClause = buildPostgRESTSelect(metadata)
     if (orderColumn && !selectClause.split(',').includes(orderColumn)) {
       selectClause += `,${orderColumn}`
+    }
+    if (extraSelect && extraSelect.length > 0) {
+      selectClause = [selectClause, ...extraSelect].join(',')
     }
     params.push(`select=${selectClause}`)
     params.push(`limit=${pagination.pageSize}`)
@@ -577,10 +606,14 @@ export function DataTableView({
       if (conditions.length > 0) params.push(`or=(${conditions.join(',')})`)
     }
 
+    if (extraFilters && extraFilters.length > 0) {
+      params.push(...extraFilters)
+    }
+
     // Parent filter from _pf/_pv URL params (independent of filter menu)
     // _pf format: "{tableName}.{columnName}" — extract the column name after the dot
-    const pf = searchParams._pf
-    const pv = searchParams._pv
+    const pf = syncUrl ? searchParams._pf : undefined
+    const pv = syncUrl ? searchParams._pv : undefined
     if (pf && pv !== undefined && pv !== '') {
       const dotIndex = pf.indexOf('.')
       const parentColumn = dotIndex >= 0 ? pf.slice(dotIndex + 1) : pf
@@ -596,7 +629,7 @@ export function DataTableView({
     }
 
     return params.join('&')
-  }, [pagination.pageIndex, pagination.pageSize, sorting, extFilters, searchText, metadata, orderColumn, searchParams._pf, searchParams._pv])
+  }, [pagination.pageIndex, pagination.pageSize, sorting, extFilters, searchText, metadata, orderColumn, searchParams._pf, searchParams._pv, extraSelect, extraFilters, syncUrl])
 
   const { data, totalCount, isLoading, error, refetch } = useTable<RecordType>(tableName, {
     query,

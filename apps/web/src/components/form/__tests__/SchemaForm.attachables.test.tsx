@@ -57,7 +57,7 @@ describe('SchemaForm attachables', () => {
     expect(screen.getByRole('button', { name: 'Submit' })).toBeTruthy()
   })
 
-  it('is labeled Attachables and is 380px tall', () => {
+  it('is labeled Attachables; the green placeholder is 380px tall', () => {
     render(
       <div style={{ width: 800 }}>
         <SchemaForm schema={SCHEMA} attachables={PLACEHOLDER} />
@@ -67,6 +67,33 @@ describe('SchemaForm attachables', () => {
     const placeholder = region.querySelector('[data-slot=attachables]')
     expect(placeholder).toBeTruthy()
     expect(placeholder!.getBoundingClientRect().height).toBe(380)
+  })
+
+  it('sizes the panel to the slot, including when the slot is shorter than 380px', () => {
+    render(
+      <div style={{ width: 800 }}>
+        <SchemaForm
+          schema={SCHEMA}
+          attachables={<div data-slot="attachables" style={{ height: 120 }} />}
+        />
+      </div>,
+    )
+    const region = screen.getByRole('complementary', { name: 'Attachables' })
+    expect(region.getBoundingClientRect().height).toBeGreaterThanOrEqual(120)
+    expect(region.getBoundingClientRect().height).toBeLessThan(380)
+  })
+
+  it('grows with the slot when the slot is taller than 380px', () => {
+    render(
+      <div style={{ width: 800 }}>
+        <SchemaForm
+          schema={SCHEMA}
+          attachables={<div data-slot="attachables" style={{ height: 520 }} />}
+        />
+      </div>,
+    )
+    const region = screen.getByRole('complementary', { name: 'Attachables' })
+    expect(region.getBoundingClientRect().height).toBeGreaterThanOrEqual(520)
   })
 
   it('sits to the right of the fields when leftover width is at least 380px', () => {
