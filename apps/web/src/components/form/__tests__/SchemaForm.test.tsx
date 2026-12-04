@@ -1202,6 +1202,36 @@ describe('derived ctypes default to disabled', () => {
     expect(screen.getByLabelText(/^Freight/)).not.toBeDisabled()
   })
 
+  it('keeps filter columns out of the form and save payload', async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn()
+    render(
+      <SchemaForm
+        schema={{
+          type: 'object',
+          properties: {
+            name: { type: 'string', format: 'text', title: 'Name', inputMode: 'required' },
+            active_users: {
+              type: 'boolean',
+              format: 'filter',
+              title: 'Active users',
+              ctype: 'filter',
+              inputMode: 'disabled',
+            },
+          },
+          required: ['name', 'active_users'],
+        }}
+        formMode="edit"
+        initialValue={{ name: 'John', active_users: true }}
+        onSubmit={onSubmit}
+      />,
+    )
+
+    expect(screen.queryByLabelText(/^Active users/)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /submit/i }))
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ name: 'John' }))
+  })
+
   // The server owns a derived value, so the ctype, not the mode, keeps it out of
   // every save. An ordinary readonly field is still submitted; a derived one is not.
   it('draws an explicit readonly rollup as declared, and leaves it out of the save', async () => {
@@ -2766,4 +2796,3 @@ describe('computed fields get $old and $mode, as the server gives them', () => {
     expect(screen.getByLabelText(/^Changed/)).toHaveValue('yes')
   })
 })
-

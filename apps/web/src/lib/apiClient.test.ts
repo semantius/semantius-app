@@ -191,7 +191,7 @@ describe('apiClient', () => {
       expect(result).toBe('id,user_id,user_id_label:user_id(name),assigned_by,assigned_by_label:assigned_by(name),role_name')
     })
 
-    it('skips synthetic label companion fields (fk_label/_label) emitted by get_schema', () => {
+    it('skips synthetic labels and filter properties emitted by get_schema', () => {
       // get_schema now emits the label columns as first-class properties. They must
       // not be selected on their own — the reference field below owns the label, so
       // selecting the bare companion too would duplicate (AUTO_LABEL) or collide on
@@ -200,6 +200,7 @@ describe('apiClient', () => {
         properties: {
           id: { type: 'integer' },
           product_name: { type: 'string' },
+          active_users: { type: 'boolean', format: 'filter', ctype: 'filter' },
           _label: { type: 'string', ctype: '_label' },
           supplier_id: {
             type: 'integer',

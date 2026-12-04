@@ -7,6 +7,7 @@ import { isAttachableWriteGuardField } from './attachables'
 import { isEmptyFileMeta, isPersistedFileMeta, parseFileMeta } from '@/lib/fileMeta'
 import { withRuleContext, type RecordContext } from '@/lib/ruleContext'
 import { modelDefault } from '@/lib/modelDefaults'
+import { isFilterProperty } from '@/lib/schemaProperties'
 import { appError } from '@/lib/appError'
 import { renderError } from '@/lib/apiErrors'
 import {
@@ -280,6 +281,7 @@ function renderedInputMode(
   formMode: FormMode,
   parentField: string | undefined,
 ): InputMode | null {
+  if (isFilterProperty(propSchema)) return null
   // parentField (injected via _pf/_pv) is always hidden — it carries the foreign
   // key that links this child record to its parent and must not be visible or
   // editable by the user.
@@ -693,6 +695,7 @@ export function SchemaForm({ schema, initialValue, onSubmit, formMode = 'edit', 
         // makes PostgREST reject the whole write with PGRST204. They're also
         // 'readonly', so in edit mode they would otherwise be submitted.
         if (isSyntheticLabelField(propSchema)) return false
+        if (isFilterProperty(propSchema)) return false
         if (isAttachableWriteGuardField(key)) return false
         // The server owns a derived value: a hidden or readonly one is left out
         // like a disabled one. See DERIVED_CTYPES.
@@ -1161,6 +1164,7 @@ export function SchemaForm({ schema, initialValue, onSubmit, formMode = 'edit', 
             // columns — don't render them as form fields (mirrors the grid renderers,
             // and avoids a duplicate label field beside the real reference field).
             if (isSyntheticLabelField(propSchema)) return null
+            if (isFilterProperty(propSchema)) return null
             if (isAttachableWriteGuardField(key)) return null
 
             const inputTypeRule = (propSchema as any).input_type_rule

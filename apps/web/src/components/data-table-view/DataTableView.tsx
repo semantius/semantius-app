@@ -6,7 +6,8 @@ import { formatNumberForDisplay, groupsThousands, resolvePrecision } from '@/lib
 import { resolveControl } from '@/components/form/resolveControl'
 import { formatDateForDisplay, isDateFormat } from '@/lib/date-format'
 import { fileMetaGridLabel, fileMetaName, parseFileMeta } from '@/lib/fileMeta'
-import { isSkippedGridColumn } from '@/lib/gridColumns'
+import { isSkippedGridProperty } from '@/lib/gridColumns'
+import { isFilterProperty } from '@/lib/schemaProperties'
 import { fileDownloadTarget } from '@/lib/fileUrl'
 import { FileDownloadButton } from '@/components/ui-ext/file-download'
 import { enumEntries, enumEntry, enumLabel, useFormattingLocale, useT, type TranslateFn } from '@/i18n'
@@ -423,6 +424,18 @@ export function DataTableView({
   // Column pinning is keyed on `lg:`, not on the mobile breakpoint — see the hook.
   const canPin = useMinWidth(GRID_PINNING_MIN_WIDTH_REM)
   const displayColumn = tableMetadata.label_column
+  const filterColumns = useMemo(
+    () =>
+      Object.entries(metadata.properties ?? {})
+        .filter(([, property]) => isFilterProperty(property))
+        .map(([id, property]) => ({
+          id,
+          label:
+            property.title ||
+            id.replace(/_/g, ' ').replace(/\b\w/g, character => character.toUpperCase()),
+        })),
+    [metadata.properties],
+  )
   // When the schema declares an order_column, the grid is sorted by it (asc) and
   // rows can be drag-reordered. The column may not exist in `properties`, so it
   // is appended to the query select/order explicitly below.
@@ -786,8 +799,7 @@ export function DataTableView({
     const keys: string[] = []
     for (const [key, property] of Object.entries(metadata.properties)) {
       if (excludeColumns.includes(key)) continue
-      if (isSkippedGridColumn(key)) continue
-      if (property.ctype === 'fk_label' || property.ctype === '_label') continue
+      if (isSkippedGridProperty(key, property)) continue
       if (key.includes('[[Prototype]]')) continue
       keys.push(key)
     }
@@ -802,12 +814,11 @@ export function DataTableView({
 
     for (const [key, property] of Object.entries(metadata.properties)) {
       if (excludeColumns.includes(key)) continue
-      if (isSkippedGridColumn(key)) continue
+      if (isSkippedGridProperty(key, property)) continue
       // Synthetic label companions (get_schema emits fk_label/_label as properties).
       // The owning reference column renders the label, so these must not become
       // their own columns — otherwise each reference shows twice, and the companion
       // column renders the embedded object as "[object Object]".
-      if (property.ctype === 'fk_label' || property.ctype === '_label') continue
       if (key.includes('[[Prototype]]')) continue
 
       // Rich-text and structured-data fields are too large to be useful in a
@@ -1269,6 +1280,7 @@ export function DataTableView({
               <DataTableFilterMenu
                 filters={extFilters}
                 onFiltersChange={handleFiltersChange}
+                filterColumns={filterColumns}
               />
               <DataTableViewMenu />
             </div>

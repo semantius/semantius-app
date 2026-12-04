@@ -1,3 +1,5 @@
+import { isFilterProperty } from './schemaProperties'
+
 /**
  * Columns the grid (and its skeleton) never draw.
  *
@@ -14,4 +16,16 @@ export function isSkippedGridColumn(key: string): boolean {
   if (key === 'created_by' || key === 'updated_by') return true
   if (key.endsWith('_at') && key !== 'updated_at') return true
   return false
+}
+
+export function isSkippedGridProperty(
+  key: string,
+  property: { ctype?: unknown },
+): boolean {
+  if (isSkippedGridColumn(key)) return true
+  return (
+    property.ctype === 'fk_label' ||
+    property.ctype === '_label' ||
+    isFilterProperty(property)
+  )
 }

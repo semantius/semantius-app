@@ -10,6 +10,7 @@
 import type { SchemaObject } from 'ajv'
 import { formatType, isFormatName } from '@/lib/formats'
 import { modelDefault, type DefaultContext } from '@/lib/modelDefaults'
+import { isFilterProperty } from '@/lib/schemaProperties'
 
 /**
  * Synthetic, read-only label companions that get_schema emits as properties:
@@ -90,6 +91,7 @@ export function generateDefaultValue(schema: SchemaObject, context: DefaultConte
     for (const [key, propSchema] of Object.entries(schema.properties)) {
       if (typeof propSchema !== 'object' || propSchema === null) continue
       if (isSyntheticLabelField(propSchema)) continue
+      if (isFilterProperty(propSchema)) continue
 
       const format = (propSchema as { format?: unknown }).format
       let value: unknown

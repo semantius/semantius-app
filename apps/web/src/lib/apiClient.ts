@@ -9,6 +9,7 @@ import { type EntityMetadata } from "@/types/metadata"
 import { getConfig, tryGetConfig } from "@/lib/config"
 import { retryPolicyFor, withRetry } from "@/lib/retry"
 import { appError } from "@/lib/appError"
+import { isFilterProperty } from "@/lib/schemaProperties"
 
 // --- Fetch interceptor ---
 // Module-level token store for the fetch interceptor
@@ -305,7 +306,11 @@ export function buildPostgRESTSelect(metadata: EntityMetadata, autoLabel: boolea
     // or as the generated <fk>_label column when AUTO_LABEL is on), and selecting
     // the bare companion alongside the embed would collide on the same output key.
     // The row-level _label is unused by the grids.
-    if (property.ctype === 'fk_label' || property.ctype === '_label') continue
+    if (
+      property.ctype === 'fk_label' ||
+      property.ctype === '_label' ||
+      isFilterProperty(property)
+    ) continue
 
     // Always include the field itself (the ID)
     selects.push(fieldName)

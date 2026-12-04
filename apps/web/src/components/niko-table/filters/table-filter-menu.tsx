@@ -81,6 +81,12 @@ import {
   SortableItemHandle,
   SortableOverlay,
 } from "@/components/ui-ext/sortable"
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui-ext/tabs"
 import { dataTableConfig } from "../config/data-table"
 import {
   getDefaultFilterOperator,
@@ -815,6 +821,25 @@ interface TableFilterMenuProps<TData> extends React.ComponentProps<
   joinOperator?: JoinOperator
   onJoinOperatorChange?: (operator: JoinOperator) => void
   optionsByColumn?: Record<string, Option[]>
+  filterColumns?: FilterColumnOption[]
+}
+
+export interface FilterColumnOption {
+  id: string
+  label: string
+}
+
+export type FilterMenuTab = "select" | "custom"
+
+export function filterMenuTabFor(
+  filters: readonly { id: string }[],
+  filterColumns: readonly FilterColumnOption[],
+): FilterMenuTab {
+  if (filters.length === 0) return "select"
+  const filterColumnIds = new Set(filterColumns.map(column => column.id))
+  return filters.some(filter => filterColumnIds.has(filter.id))
+    ? "select"
+    : "custom"
 }
 
 export function TableFilterMenu<TData>({
@@ -822,6 +847,7 @@ export function TableFilterMenu<TData>({
   filters: controlledFilters,
   onFiltersChange: controlledOnFiltersChange,
   optionsByColumn,
+  filterColumns = [],
   // Legacy properties ignored: joinOperator, onJoinOperatorChange - now uses individual joinOperators
   ...props
 }: Omit<
@@ -836,6 +862,9 @@ export function TableFilterMenu<TData>({
   const labelId = React.useId()
   const descriptionId = React.useId()
   const [open, setOpen] = React.useState(false)
+  const [activeTab, setActiveTab] = React.useState<FilterMenuTab>(() =>
+    filterMenuTabFor(controlledFilters ?? [], filterColumns),
+  )
   const addButtonRef = React.useRef<HTMLButtonElement>(null)
 
   // Initialize filters from table state (replaces initialization useEffect)
@@ -971,13 +1000,105 @@ export function TableFilterMenu<TData>({
     [filters, onFiltersChange],
   )
 
+  const selectedFilterColumnId = React.useMemo(
+    () =>
+      filters.find(filter =>
+        filterColumns.some(
+          column =>
+            filter.id === column.id &&
+            filter.operator === FILTER_OPERATORS.EQ &&
+            filter.variant === FILTER_VARIANTS.BOOLEAN &&
+            filter.value === "true",
+        ),
+      )?.id,
+    [filterColumns, filters],
+  )
+
+  const onFilterColumnSelect = React.useCallback(
+    (column: FilterColumnOption) => {
+      if (selectedFilterColumnId === column.id) {
+        onFiltersChange(
+          filters.filter(filter => filter.id !== column.id),
+        )
+        return
+      }
+
+      const filterWithoutId = {
+        id: column.id as Extract<keyof TData, string>,
+        value: "true",
+        variant: FILTER_VARIANTS.BOOLEAN,
+        operator: FILTER_OPERATORS.EQ,
+        joinOperator: JOIN_OPERATORS.AND,
+      }
+      onFiltersChange([
+        {
+          ...filterWithoutId,
+          filterId: createFilterId(filterWithoutId),
+        },
+      ])
+    },
+    [filters, onFiltersChange, selectedFilterColumnId],
+  )
+
+  const customMenu = (
+    <>
+      {filters.length > 0 ? (
+        <SortableContent asChild>
+          <ul className="flex max-h-[300px] flex-col gap-2 overflow-y-auto p-1">
+            {filters.map((filter, index) => (
+              <TableFilterItem<TData>
+                key={filter.filterId}
+                filter={filter}
+                index={index}
+                filterItemId={`${id}-filter-${filter.filterId}`}
+                columns={columns}
+                onFilterUpdate={onFilterUpdate}
+                onFilterRemove={onFilterRemove}
+              />
+            ))}
+          </ul>
+        </SortableContent>
+      ) : null}
+      <div className="flex w-full items-center gap-2">
+        <Button
+          size="sm"
+          className="rounded"
+          ref={addButtonRef}
+          onClick={onFilterAdd}
+          title={t("Add a new filter")}
+        >
+          {t("Add filter")}
+        </Button>
+        {filters.length > 0 ? (
+          <Button
+            variant="outline"
+            size="sm"
+            className="rounded"
+            onClick={onFiltersReset}
+            title={t("Clear all filters")}
+          >
+            {t("Reset filters")}
+          </Button>
+        ) : null}
+      </div>
+    </>
+  )
+
   const menu = (
     <Sortable
       value={filters}
       onValueChange={handleFiltersReorder}
       getItemValue={item => item.filterId}
     >
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover
+        open={open}
+        onOpenChange={nextOpen => {
+          setOpen(nextOpen)
+          if (nextOpen && filterColumns.length > 0) {
+            setActiveTab(filterMenuTabFor(filters, filterColumns))
+          }
+        }}
+      >
         <PopoverTrigger
           render={<Button variant="outline" size="sm" title={t("Open filter menu (F)")} />}
         >
@@ -1014,45 +1135,45 @@ export function TableFilterMenu<TData>({
                 : t("Add filters to refine your rows.")}
             </p>
           </div>
-          {filters.length > 0 ? (
-            <SortableContent asChild>
-              <ul className="flex max-h-[300px] flex-col gap-2 overflow-y-auto p-1">
-                {filters.map((filter, index) => (
-                  <TableFilterItem<TData>
-                    key={filter.filterId}
-                    filter={filter}
-                    index={index}
-                    filterItemId={`${id}-filter-${filter.filterId}`}
-                    columns={columns}
-                    onFilterUpdate={onFilterUpdate}
-                    onFilterRemove={onFilterRemove}
-                  />
-                ))}
-              </ul>
-            </SortableContent>
-          ) : null}
-          <div className="flex w-full items-center gap-2">
-            <Button
-              size="sm"
-              className="rounded"
-              ref={addButtonRef}
-              onClick={onFilterAdd}
-              title={t("Add a new filter")}
+          {filterColumns.length > 0 ? (
+            <Tabs
+              value={activeTab}
+              onValueChange={value => {
+                if (value === "select" || value === "custom") setActiveTab(value)
+              }}
             >
-              {t("Add filter")}
-            </Button>
-            {filters.length > 0 ? (
-              <Button
-                variant="outline"
-                size="sm"
-                className="rounded"
-                onClick={onFiltersReset}
-                title={t("Clear all filters")}
-              >
-                {t("Reset filters")}
-              </Button>
-            ) : null}
-          </div>
+              <TabsList className="grid w-full grid-cols-2">
+                <TabsTrigger value="select">{t("Select")}</TabsTrigger>
+                <TabsTrigger value="custom">{t("Custom")}</TabsTrigger>
+              </TabsList>
+              <TabsContent value="select" className="flex flex-col gap-2 pt-1">
+                {filterColumns.map(column => {
+                  const selected = selectedFilterColumnId === column.id
+                  return (
+                    <Button
+                      key={column.id}
+                      type="button"
+                      variant={selected ? "secondary" : "ghost"}
+                      className="w-full justify-between"
+                      aria-pressed={selected}
+                      onClick={() => onFilterColumnSelect(column)}
+                    >
+                      <span className="truncate">{column.label}</span>
+                      <Check
+                        aria-hidden="true"
+                        className={selected ? "opacity-100" : "opacity-0"}
+                      />
+                    </Button>
+                  )
+                })}
+              </TabsContent>
+              <TabsContent value="custom" className="flex flex-col gap-3.5 pt-1">
+                {customMenu}
+              </TabsContent>
+            </Tabs>
+          ) : (
+            customMenu
+          )}
         </PopoverContent>
       </Popover>
       <SortableOverlay>
