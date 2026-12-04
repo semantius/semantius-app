@@ -213,6 +213,17 @@ describe('apiClient', () => {
       expect(buildPostgRESTSelect(metadata, false)).toBe('id,product_name,supplier_id,supplier_id_label:supplier_id(company_name)')
     })
 
+    it('skips predefined filter fields (ctype filter)', () => {
+      const metadata = {
+        properties: {
+          id: { type: 'integer' },
+          display_name: { type: 'string' },
+          is_active_user: { type: 'boolean', format: 'filter', ctype: 'filter' },
+        },
+      }
+      expect(buildPostgRESTSelect(metadata)).toBe('id,display_name')
+    })
+
     it('does not request a _label companion for reference-polymorph, even if reference_table is set', () => {
       // The target table lives in the stored value (`entity-name:id`), not on
       // the field, so there is no generated column or embed to select.

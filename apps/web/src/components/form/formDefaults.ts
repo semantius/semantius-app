@@ -10,6 +10,7 @@
 import type { SchemaObject } from 'ajv'
 import { formatType, isFormatName } from '@/lib/formats'
 import { modelDefault, type DefaultContext } from '@/lib/modelDefaults'
+import { isFilterColumn } from '@/lib/filterColumns'
 
 /**
  * Synthetic, read-only label companions that get_schema emits as properties:
@@ -79,7 +80,8 @@ export interface SeededDefaults {
 /**
  * The starting value of every property of `schema`: its model default where
  * the browser can compute one, the empty value of its format otherwise.
- * Synthetic label companions are not columns and are never seeded. `context`
+ * Synthetic label companions and predefined filters are not columns and are
+ * never seeded. `context`
  * (the clock, the signed-in user) is a parameter so a test can fix it.
  */
 export function generateDefaultValue(schema: SchemaObject, context: DefaultContext = {}): SeededDefaults {
@@ -90,6 +92,7 @@ export function generateDefaultValue(schema: SchemaObject, context: DefaultConte
     for (const [key, propSchema] of Object.entries(schema.properties)) {
       if (typeof propSchema !== 'object' || propSchema === null) continue
       if (isSyntheticLabelField(propSchema)) continue
+      if (isFilterColumn(propSchema)) continue
 
       const format = (propSchema as { format?: unknown }).format
       let value: unknown

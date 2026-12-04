@@ -7,6 +7,7 @@ import { resolveControl } from '@/components/form/resolveControl'
 import { formatDateForDisplay, isDateFormat } from '@/lib/date-format'
 import { fileMetaGridLabel, fileMetaName, parseFileMeta } from '@/lib/fileMeta'
 import { isSkippedGridColumn } from '@/lib/gridColumns'
+import { isFilterColumn, presetFiltersOf } from '@/lib/filterColumns'
 import { fileDownloadTarget } from '@/lib/fileUrl'
 import { FileDownloadButton } from '@/components/ui-ext/file-download'
 import { enumEntries, enumEntry, enumLabel, useFormattingLocale, useT, type TranslateFn } from '@/i18n'
@@ -753,6 +754,11 @@ export function DataTableView({
     []
   )
 
+  const presetFilters = useMemo(
+    () => presetFiltersOf(metadata.properties).filter(preset => !excludeColumns.includes(preset.id)),
+    [metadata.properties, excludeColumns],
+  )
+
   // --- Controlled filter change from DataTableFilterMenu ---
   const handleFiltersChange = useCallback(
     (filters: ExtendedColumnFilter<RecordType>[] | null) => {
@@ -788,6 +794,7 @@ export function DataTableView({
       if (excludeColumns.includes(key)) continue
       if (isSkippedGridColumn(key)) continue
       if (property.ctype === 'fk_label' || property.ctype === '_label') continue
+      if (isFilterColumn(property)) continue
       if (key.includes('[[Prototype]]')) continue
       keys.push(key)
     }
@@ -808,6 +815,8 @@ export function DataTableView({
       // their own columns — otherwise each reference shows twice, and the companion
       // column renders the embedded object as "[object Object]".
       if (property.ctype === 'fk_label' || property.ctype === '_label') continue
+      // Predefined filters are offered on the filter menu's Select tab instead.
+      if (isFilterColumn(property)) continue
       if (key.includes('[[Prototype]]')) continue
 
       // Rich-text and structured-data fields are too large to be useful in a
@@ -1269,6 +1278,7 @@ export function DataTableView({
               <DataTableFilterMenu
                 filters={extFilters}
                 onFiltersChange={handleFiltersChange}
+                presetFilters={presetFilters}
               />
               <DataTableViewMenu />
             </div>
