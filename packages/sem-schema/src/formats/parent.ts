@@ -1,25 +1,20 @@
 import Ajv from 'ajv';
+import { isRecordKey } from './reference';
 
 /**
  * Custom format validation for 'parent' format
- * Validates that a value is an integer (for parent record references)
+ * Validates the key of the record that owns this one: an integer or a string (see isRecordKey)
  */
-export function validateParentFormat(data: any): boolean {
-  // Must be a number
-  if (typeof data !== 'number') {
-    return false;
-  }
-  
-  // Must be an integer (no decimal places)
-  return Number.isInteger(data);
+export function validateParentFormat(data: unknown): boolean {
+  return isRecordKey(data);
 }
 
 /**
  * Add 'parent' format to AJV instance
+ *
+ * As for reference, the check lives in the key keyword (keywords/key.ts); the format is
+ * registered so the name is known to AJV.
  */
 export function addParentFormat(ajv: Ajv): void {
-  ajv.addFormat('parent', {
-    type: 'number',
-    validate: validateParentFormat
-  });
+  ajv.addFormat('parent', true);
 }

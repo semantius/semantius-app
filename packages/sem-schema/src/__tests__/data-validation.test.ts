@@ -288,6 +288,127 @@ describe('Data Validation Tests', () => {
     describeInputModeRules('file', metadata);
   });
 
+  // The kinds are checked as jsonlogic is, for now (docs/jsonlogic-validation-plan.md)
+  const jsonlogicMessages = (data: unknown, format: string) =>
+    (validateData(data, { format }).errors ?? []).map((e: any) => e.message);
+
+  const ruleSamples: unknown[] = [
+    { no_such_operator: [1] },
+    { '==': [1] },
+    { '==': [{ var: '$no_such_variable' }, 1] },
+    { if: [{ '>': [{ var: 'a' }, 1] }, 'required', 'hidden'] },
+    [{ code: '99001', message: 'Too big', jsonlogic: { '>': [{ var: 'a' }, 1] } }],
+    [{ code: '12', message: 'Bad code', jsonlogic: true }],
+    [{ name: 'total', jsonlogic: { '*': [{ var: 'a' }, 2] } }],
+    [{ jsonlogic: true }],
+    { a: 1, b: 2 },
+    true,
+    42,
+    null,
+    {},
+    '',
+    '{"==": [{"var": "a"}, 1]}',
+    '{"==":',
+    { a: NaN }
+  ];
+
+  describe.each([
+    ['jsonlogic-select', { '==': [{ var: 'owner_id' }, { var: '$user_id' }] }],
+    ['jsonlogic-validation', [{ code: '99001', message: 'End must be after start', jsonlogic: { '>': [{ var: 'end' }, { var: 'start' }] } }]],
+    ['jsonlogic-computed', [{ name: 'total', jsonlogic: { '*': [{ var: 'price' }, { var: 'quantity' }] } }]],
+    ['jsonlogic-input-type', { if: [{ in: [{ var: 'format' }, ['reference', 'parent']] }, 'required', 'hidden'] }]
+  ])('Format: %s', (format, sample) => {
+    it('should accept a value as parsed JSON and as JSON text', () => {
+      expect(validateData(sample, { format }).valid).toBe(true);
+      expect(validateData(JSON.stringify(sample), { format }).valid).toBe(true);
+    });
+
+    it('should validate the same as jsonlogic', () => {
+      for (const value of [sample, ...ruleSamples]) {
+        expect(jsonlogicMessages(value, format)).toEqual(jsonlogicMessages(value, 'jsonlogic'));
+      }
+    });
+
+    it('should report errors as format errors of its own format on the property', () => {
+      const schema = { type: 'object', properties: { rule: { format } } };
+      const result = validateData({ rule: { no_such_operator: [1] } }, schema);
+      expect(result.errors).toHaveLength(1);
+      expect(result.errors?.[0]).toMatchObject({ keyword: 'format', instancePath: '/rule', params: { format, path: '' } });
+      expect(result.errors?.[0]?.message).toMatch(/^unknown operator "no_such_operator"/);
+    });
+
+    it.each(['default', 'required', 'readonly', 'disabled', 'hidden'])('should reject an invalid rule when %s', (inputMode) => {
+      const schema = { type: 'object', properties: { field: { format, inputMode } } };
+      for (const value of [{ no_such_operator: [1] }, '{"==":']) {
+        const result = validateData({ field: value }, schema);
+        expect(result.valid).toBe(false);
+        expect(result.errors?.[0]?.keyword).toBe('format');
+      }
+    });
+
+    describeInputModeRules(format, sample);
+  });
+
+  describe.each(['jsonlogic-filter', 'jsonlogic-rollup'])('Format: %s', (format) => {
+    const rule = { '==': [{ var: 'status' }, 'open'] };
+    const sample = { other_property: 'not checked yet', filter: rule };
+    const messages = (data: unknown) => jsonlogicMessages(data, format);
+
+    it('should accept a definition as parsed JSON and as JSON text', () => {
+      expect(validateData(sample, { format }).valid).toBe(true);
+      expect(validateData(JSON.stringify(sample), { format }).valid).toBe(true);
+    });
+
+    it('should read filter as a property, not as the JsonLogic filter operator', () => {
+      expect(validateData({ filter: rule }, { format }).valid).toBe(true);
+    });
+
+    it.each([[{}], [{ other_property: 1 }], [null], [''], ['   ']])('should accept %j, which has no rule', (value) => {
+      expect(validateData(value, { format }).valid).toBe(true);
+    });
+
+    it.each([[42], [true], [[rule]], ['"text"'], ['[1]']])('should reject %j, which is not an object', (value) => {
+      expect(messages(value)).toEqual(['must be an object with its JsonLogic rule under "filter"']);
+    });
+
+    it('should reject JSON text that does not parse, and explain why', () => {
+      for (const text of ['{"filter":', 'status']) {
+        expect(messages(text)[0]).toMatch(/^must be valid JSON: .+/);
+      }
+    });
+
+    it('should validate the rule under filter the same as jsonlogic, at /filter', () => {
+      for (const value of ruleSamples) {
+        if (typeof value === 'string') continue; // JSON text is a string literal inside a definition
+        const asRule = (validateData(value, { format: 'jsonlogic' }).errors ?? []).map((e: any) => {
+          const path = e.params.path as string;
+          const message = path ? (e.message as string).slice(0, -` at ${path}`.length) : e.message;
+          return { path: `/filter${path}`, message: `${message} at /filter${path}` };
+        });
+        const inDefinition = (validateData({ filter: value }, { format }).errors ?? []).map((e: any) => ({ path: e.params.path, message: e.message }));
+        expect(inDefinition).toEqual(asRule);
+      }
+    });
+
+    it('should report errors as format errors of its own format on the property', () => {
+      const schema = { type: 'object', properties: { definition: { format } } };
+      const result = validateData({ definition: { filter: { no_such_operator: [1] } } }, schema);
+      expect(result.errors).toHaveLength(1);
+      expect(result.errors?.[0]).toMatchObject({ keyword: 'format', instancePath: '/definition', params: { format, path: '/filter' } });
+    });
+
+    it.each(['default', 'required', 'readonly', 'disabled', 'hidden'])('should reject an invalid definition when %s', (inputMode) => {
+      const schema = { type: 'object', properties: { field: { format, inputMode } } };
+      for (const value of [{ filter: { no_such_operator: [1] } }, 42, '{"filter":']) {
+        const result = validateData({ field: value }, schema);
+        expect(result.valid).toBe(false);
+        expect(result.errors?.[0]?.keyword).toBe('format');
+      }
+    });
+
+    describeInputModeRules(format, sample);
+  });
+
   describe('Format: jsonata', () => {
     it('should validate jsonata strings', () => {
       const schema = { type: 'string', format: 'jsonata' };
@@ -666,6 +787,229 @@ describe('Data Validation Tests', () => {
       expect(validateData({ userId: 0 }, schema).valid).toBe(true);
       expect(validateData({ userId: null }, schema).valid).toBe(false);
       expect(validateData({}, schema).valid).toBe(false);
+    });
+  });
+
+  // The key of a referenced entity is an integer, or a text, uuid or typeid string
+  describe.each(['reference', 'parent'])('Format: %s with integer and string keys', (format) => {
+    const fieldWith = (props: Record<string, unknown>) => ({
+      type: 'object',
+      properties: { owner: { format, ...props } }
+    });
+
+    it.each([42, 0, -5, 'tkt_01h2x', '9f1c2e4a-1b2c-4d5e-8f90-123456789abc', 'admin', '123', 'a:b'])(
+      'should accept %j without a type',
+      (value) => {
+        expect(validateData(value, { format }).valid).toBe(true);
+      }
+    );
+
+    // Without a type the inferred type ["integer", "string"] rejects 1.5; type number lets it
+    // through to the key check
+    it('should reject a non-integer number as a type error, or as a format error with type number', () => {
+      expect(validateData(1.5, { format }).errors?.[0]?.keyword).toBe('type');
+
+      const result = validateData(1.5, { type: 'number', format });
+      expect(result.valid).toBe(false);
+      expect(result.errors).toHaveLength(1);
+      expect(result.errors?.[0]).toMatchObject({ keyword: 'format', message: `must match format "${format}"` });
+    });
+
+    it.each([
+      ['', 'is empty'],
+      [' ', 'is whitespace'],
+      ['tkt 01', 'has whitespace'],
+      ['tkt_01\n', 'ends with a newline']
+    ])('should reject %j, which %s', (value, _reason) => {
+      const result = validateData(value, { format });
+      expect(result.valid).toBe(false);
+      expect(result.errors?.[0]).toMatchObject({ keyword: 'format', message: `must match format "${format}"`, params: { format } });
+    });
+
+    it.each([true, null, { id: 1 }, [1]])('should reject %j, which is not an integer or a string', (value) => {
+      const result = validateData(value, { format });
+      expect(result.valid).toBe(false);
+      expect(result.errors?.[0]?.keyword).toBe('type');
+    });
+
+    it('should accept only string keys with type string', () => {
+      expect(validateData('tkt_01h2x', { type: 'string', format }).valid).toBe(true);
+      expect(validateData(42, { type: 'string', format }).valid).toBe(false);
+      expect(validateData('tkt 01', { type: 'string', format }).valid).toBe(false);
+    });
+
+    it('should accept only integer keys with type integer', () => {
+      expect(validateData(42, { type: 'integer', format }).valid).toBe(true);
+      expect(validateData('42', { type: 'integer', format }).valid).toBe(false);
+    });
+
+    it('should report one format error for a malformed key in a nested property', () => {
+      const result = validateData({ owner: 'tkt 01' }, fieldWith({}));
+      expect(result.errors).toHaveLength(1);
+      expect(result.errors?.[0]).toMatchObject({ keyword: 'format', instancePath: '/owner', params: { format } });
+    });
+
+    it('should reject an empty, missing or null key when required', () => {
+      const required = fieldWith({ inputMode: 'required' });
+      for (const data of [{ owner: '' }, {}, { owner: null }]) {
+        const result = validateData(data, required);
+        expect(result.valid).toBe(false);
+        expect(result.errors?.some((e) => e.keyword === 'inputMode')).toBe(true);
+      }
+    });
+
+    it('should report only "must not be empty" for an empty required key', () => {
+      const result = validateData({ owner: '' }, fieldWith({ inputMode: 'required' }));
+      expect(result.errors).toHaveLength(1);
+      expect(result.errors?.[0]).toMatchObject({ keyword: 'inputMode', message: 'must not be empty', instancePath: '/owner' });
+    });
+
+    it('should accept integer and string keys and reject a malformed one when required', () => {
+      expect(validateData({ owner: 42 }, fieldWith({ inputMode: 'required' })).valid).toBe(true);
+      expect(validateData({ owner: 'tkt_01h2x' }, fieldWith({ inputMode: 'required' })).valid).toBe(true);
+
+      const result = validateData({ owner: 'tkt 01' }, fieldWith({ inputMode: 'required' }));
+      expect(result.valid).toBe(false);
+      expect(result.errors?.[0]?.keyword).toBe('format');
+    });
+
+    it('should accept an empty key and reject a malformed one when not required', () => {
+      expect(validateData({ owner: '' }, fieldWith({})).valid).toBe(true);
+      expect(validateData({ owner: '' }, fieldWith({ inputMode: 'default' })).valid).toBe(true);
+
+      const result = validateData({ owner: 'tkt 01' }, fieldWith({}));
+      expect(result.valid).toBe(false);
+      expect(result.errors?.[0]?.keyword).toBe('format');
+    });
+
+    it.each(['readonly', 'disabled', 'hidden'])('should accept an empty key and reject a malformed one when %s', (inputMode) => {
+      expect(validateData({ owner: '' }, fieldWith({ inputMode })).valid).toBe(true);
+      expect(validateData({ owner: 'tkt_01h2x' }, fieldWith({ inputMode })).valid).toBe(true);
+
+      const result = validateData({ owner: 'tkt 01' }, fieldWith({ inputMode }));
+      expect(result.valid).toBe(false);
+      expect(result.errors?.[0]?.keyword).toBe('format');
+    });
+  });
+
+  describe('Format: multi-reference', () => {
+    const format = 'multi-reference';
+    const fieldWith = (props: Record<string, unknown>) => ({
+      type: 'object',
+      properties: { members: { format, ...props } }
+    });
+
+    it.each([
+      [[]],
+      [[42]],
+      [[1, 2, 3]],
+      [[0, -5]],
+      [['tkt_01h2x', 'tkt_01h2y']],
+      [['9f1c2e4a-1b2c-4d5e-8f90-123456789abc']],
+      [['123', '1234']]
+    ])('should accept %j', (value) => {
+      expect(validateData(value, { format }).valid).toBe(true);
+      expect(validateData(value, { type: 'array', format }).valid).toBe(true);
+    });
+
+    it.each([
+      [[1, 'a'], '/1', 'must be an integer like the first key; integer and string keys must not be mixed'],
+      [['a', 1], '/1', 'must be a string like the first key; integer and string keys must not be mixed'],
+      [[1, '1'], '/1', 'must be an integer like the first key; integer and string keys must not be mixed'],
+      [[1, 2, 1], '/2', 'repeats the key 1'],
+      [['a', 'b', 'a'], '/2', 'repeats the key "a"'],
+      [[1.5], '/0', 'must be an integer or a non-empty string without whitespace'],
+      [[''], '/0', 'must be an integer or a non-empty string without whitespace'],
+      [['tkt 01'], '/0', 'must be an integer or a non-empty string without whitespace'],
+      [[true], '/0', 'must be an integer or a non-empty string without whitespace'],
+      [[null], '/0', 'must be an integer or a non-empty string without whitespace'],
+      [[{ id: 1 }], '/0', 'must be an integer or a non-empty string without whitespace'],
+      [[[1]], '/0', 'must be an integer or a non-empty string without whitespace']
+    ])('should reject %j at %s', (value, path, message) => {
+      const result = validateData(value, { format });
+      expect(result.valid).toBe(false);
+      expect(result.errors).toHaveLength(1);
+      expect(result.errors?.[0]).toMatchObject({ keyword: 'format', message: `${message} at ${path}`, params: { format, path } });
+    });
+
+    it('should report every offending item', () => {
+      const result = validateData([1, 'a', 1, 1.5, 2], { format });
+      expect(result.errors?.map((e) => e.params.path)).toEqual(['/1', '/2', '/3']);
+    });
+
+    it('should take the key type from the first valid key', () => {
+      const result = validateData([1.5, 'a', 2], { format });
+      expect(result.errors?.map((e) => e.params.path)).toEqual(['/0', '/2']);
+    });
+
+    it.each([42, 'tkt_01h2x', { id: 1 }, true, null])('should reject %j, which is not an array', (value) => {
+      const result = validateData(value, { format });
+      expect(result.valid).toBe(false);
+      expect(result.errors?.[0]?.keyword).toBe('type');
+    });
+
+    it('should apply a declared item type on top of the key rule', () => {
+      const integers = { format, items: { type: 'integer' } };
+      expect(validateData([1, 2], integers).valid).toBe(true);
+      expect(validateData(['a'], integers).valid).toBe(false);
+
+      const uuids = { format, items: { type: 'string', format: 'uuid' } };
+      expect(validateData(['9f1c2e4a-1b2c-4d5e-8f90-123456789abc'], uuids).valid).toBe(true);
+      expect(validateData(['tkt_01h2x'], uuids).valid).toBe(false);
+    });
+
+    it('should report errors at the property path in a nested property', () => {
+      const result = validateData({ members: [1, 'a'] }, fieldWith({}));
+      expect(result.errors).toHaveLength(1);
+      expect(result.errors?.[0]).toMatchObject({ keyword: 'format', instancePath: '/members', params: { format, path: '/1' } });
+    });
+
+    it('should reject an empty, missing or null value when required', () => {
+      const required = fieldWith({ inputMode: 'required' });
+      for (const data of [{ members: [] }, {}, { members: null }]) {
+        const result = validateData(data, required);
+        expect(result.valid).toBe(false);
+        expect(result.errors?.some((e) => e.keyword === 'inputMode')).toBe(true);
+      }
+    });
+
+    it('should report only "must not be empty" for an empty required value', () => {
+      const result = validateData({ members: [] }, fieldWith({ inputMode: 'required' }));
+      expect(result.errors).toHaveLength(1);
+      expect(result.errors?.[0]).toMatchObject({ keyword: 'inputMode', message: 'must not be empty', instancePath: '/members' });
+    });
+
+    it('should accept keys and reject malformed ones when required', () => {
+      expect(validateData({ members: [1, 2] }, fieldWith({ inputMode: 'required' })).valid).toBe(true);
+
+      const result = validateData({ members: [1, 'a'] }, fieldWith({ inputMode: 'required' }));
+      expect(result.valid).toBe(false);
+      expect(result.errors?.[0]?.keyword).toBe('format');
+    });
+
+    it('should accept an empty or missing value and reject a malformed one when not required', () => {
+      expect(validateData({ members: [] }, fieldWith({})).valid).toBe(true);
+      expect(validateData({}, fieldWith({})).valid).toBe(true);
+      expect(validateData({ members: [] }, fieldWith({ inputMode: 'default' })).valid).toBe(true);
+
+      const result = validateData({ members: [1, 1] }, fieldWith({}));
+      expect(result.valid).toBe(false);
+      expect(result.errors?.[0]?.keyword).toBe('format');
+    });
+
+    it('should reject an empty string, which is not an array, when not required', () => {
+      const result = validateData({ members: '' }, fieldWith({}));
+      expect(result.valid).toBe(false);
+      expect(result.errors?.[0]?.keyword).toBe('type');
+    });
+
+    it.each(['readonly', 'disabled', 'hidden'])('should accept an empty value and reject a malformed one when %s', (inputMode) => {
+      expect(validateData({ members: [] }, fieldWith({ inputMode })).valid).toBe(true);
+      expect(validateData({ members: ['tkt_01h2x'] }, fieldWith({ inputMode })).valid).toBe(true);
+
+      const result = validateData({ members: ['a', 'a'] }, fieldWith({ inputMode }));
+      expect(result.valid).toBe(false);
+      expect(result.errors?.[0]?.keyword).toBe('format');
     });
   });
 
@@ -1241,10 +1585,18 @@ describe('Data Validation Tests', () => {
       expect(validateData('1.5', { format: 'float' }).valid).toBe(false);
     });
 
-    it('should infer type integer for reference and parent provided without type', () => {
+    it('should infer type integer or string for reference and parent provided without type', () => {
       expect(validateData(7, { format: 'reference' }).valid).toBe(true);
       expect(validateData(7, { format: 'parent' }).valid).toBe(true);
+      expect(validateData('tkt_01h2x', { format: 'reference' }).valid).toBe(true);
+      expect(validateData('tkt_01h2x', { format: 'parent' }).valid).toBe(true);
       expect(validateData(1.5, { format: 'reference' }).valid).toBe(false);
+      expect(validateData(true, { format: 'reference' }).valid).toBe(false);
+    });
+
+    it('should infer type array for multi-reference provided without type', () => {
+      expect(validateData([1, 2], { format: 'multi-reference' }).valid).toBe(true);
+      expect(validateData(1, { format: 'multi-reference' }).valid).toBe(false);
     });
 
     it('should infer type string when a string format is provided without type', () => {

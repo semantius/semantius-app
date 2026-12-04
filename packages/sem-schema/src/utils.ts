@@ -1,6 +1,8 @@
 import type { SchemaObject } from 'ajv';
 import { JSON_KEYWORD, JSON_FORMATS } from './keywords/json';
 import { JSONLOGIC_KEYWORD } from './keywords/jsonlogic';
+import { KEY_KEYWORD, KEY_FORMATS } from './keywords/key';
+import { JSONLOGIC_KIND_FORMATS } from './formats/jsonlogic-kinds';
 import { enumEntryValue } from './keywords/enum';
 import vocabularySchema from './vocabulary.json';
 
@@ -18,20 +20,11 @@ const FORMAT_JSON_TYPES = new Map<string, string | string[]>(
 export const TYPE_NAME_FORMATS = [...FORMAT_JSON_TYPES].filter(([format, type]) => format === type).map(([format]) => format);
 
 /**
- * The formats whose value is the key of another record. Their type is the type of that
- * key, as field_json_type() in the Semantius backend emits it: integer for a numeric key,
- * string for a text, uuid or typeid key.
- */
-const KEY_FORMATS = ['reference', 'parent'];
-
-/**
  * The JSON types a schema may declare next to a format: the format's jsonType, with
- * integer and number interchangeable, and integer or string for a key format.
+ * integer and number interchangeable. A key format (reference, parent) allows integer and
+ * string, because its type is the type of the referenced entity's key.
  */
 function allowedTypes(format: string): string[] {
-  if (KEY_FORMATS.includes(format)) {
-    return ['integer', 'number', 'string'];
-  }
   const jsonType = FORMAT_JSON_TYPES.get(format) ?? [];
   const types = Array.isArray(jsonType) ? [...jsonType] : [jsonType];
   if (types.includes('integer') || types.includes('number')) {
@@ -88,6 +81,22 @@ export function validateSchemaStructure(schema: SchemaObject, path: string = '#'
           message: `Format "${fmt}" is not compatible with type "${actualType}". Expected type ${expectedType}`,
           keyword: 'format',
           value: schema.format
+        });
+      }
+    }
+
+    // The items of a multi-reference are keys, so a declared item type must be one a
+    // reference allows: {format: "multi-reference", items: {type: "boolean"}} could never hold a key
+    if (schema.format === 'multi-reference' && schema.items && typeof schema.items === 'object' && schema.items.type) {
+      const itemTypes = Array.isArray(schema.items.type) ? schema.items.type : [schema.items.type];
+      const allowed = allowedTypes('reference');
+      if (!itemTypes.every((t: string) => allowed.includes(t))) {
+        const expectedType = allowed.map((t) => `"${t}"`).join(' or ');
+        errors.push({
+          schemaPath: `${path}/items`,
+          message: `Format "multi-reference" is not compatible with items of type "${itemTypes.join(', ')}". Expected items of type ${expectedType}`,
+          keyword: 'format',
+          value: schema.items.type
         });
       }
     }
@@ -167,9 +176,12 @@ export function validateSchemaStructure(schema: SchemaObject, path: string = '#'
  * When a schema has an enum but inputMode is not "required", this function adds "" to the enum
  * This allows empty strings to be valid for optional enum fields
  *
- * When a schema has format "json", "file" or "jsonlogic", this function attaches the matching
+ * When a schema has format "json", "file", "jsonlogic" or a JsonLogic kind format
+ * ("jsonlogic-select", ..., "jsonlogic-filter", "jsonlogic-rollup"), this function attaches the matching
  * internal keyword, which validates the value whatever its JSON type (AJV only passes
- * strings to format validators; see keywords/json.ts and keywords/jsonlogic.ts)
+ * strings to format validators; see keywords/json.ts and keywords/jsonlogic.ts). The same
+ * goes for the key formats "reference", "parent" and "multi-reference" (keywords/key.ts):
+ * a key is an integer or a string, and AJV applies a format to one of the two only
  */
 export function preprocessSchema(schema: SchemaObject): SchemaObject {
   if (typeof schema !== 'object' || schema === null) {
@@ -180,8 +192,10 @@ export function preprocessSchema(schema: SchemaObject): SchemaObject {
 
   if (JSON_FORMATS.includes(processed.format as string)) {
     processed[JSON_KEYWORD] = processed.format;
-  } else if (processed.format === 'jsonlogic') {
-    processed[JSONLOGIC_KEYWORD] = true;
+  } else if (processed.format === 'jsonlogic' || JSONLOGIC_KIND_FORMATS.includes(processed.format as string)) {
+    processed[JSONLOGIC_KEYWORD] = processed.format;
+  } else if (KEY_FORMATS.includes(processed.format as string)) {
+    processed[KEY_KEYWORD] = processed.format;
   }
 
   // If format is provided but type is not, use the type the format implies

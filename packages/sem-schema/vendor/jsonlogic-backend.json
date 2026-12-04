@@ -512,15 +512,19 @@
       "rule": {
         "if": [
           {
-            "!=": [
+            "in": [
               {
                 "var": "format"
               },
-              "boolean"
+              [
+                "boolean",
+                "file",
+                "filter"
+              ]
             ]
           },
-          "default",
-          "hidden"
+          "hidden",
+          "default"
         ]
       }
     },
@@ -537,6 +541,7 @@
                 "string",
                 "text",
                 "multiline",
+                "markdown",
                 "html",
                 "code"
               ]
@@ -687,10 +692,19 @@
               [
                 "boolean",
                 "multiline",
+                "markdown",
                 "html",
                 "code",
                 "json",
+                "file",
                 "jsonlogic",
+                "jsonlogic-select",
+                "filter",
+                "jsonlogic-filter",
+                "jsonlogic-validation",
+                "jsonlogic-computed",
+                "jsonlogic-input-type",
+                "jsonlogic-rollup",
                 "object",
                 "array"
               ]
@@ -698,6 +712,23 @@
           },
           "hidden",
           "default"
+        ]
+      }
+    },
+    {
+      "file": "apps/_core/migrations/0150_dd_bootstrap.once.sql",
+      "rule": {
+        "if": [
+          {
+            "==": [
+              {
+                "var": "format"
+              },
+              "filter"
+            ]
+          },
+          "required",
+          "hidden"
         ]
       }
     },
@@ -784,12 +815,7 @@
       "rule": {
         "if": [
           {
-            "!=": [
-              {
-                "var": "attach_mode"
-              },
-              "none"
-            ]
+            "var": "attachable"
           },
           "required",
           "hidden"
@@ -801,19 +827,140 @@
       "rule": {
         "if": [
           {
-            "in": [
-              {
-                "var": "attach_mode"
-              },
-              [
-                "single",
-                "owned_shared"
-              ]
-            ]
+            "var": "attachable"
           },
           "required",
           "hidden"
         ]
+      }
+    },
+    {
+      "file": "apps/_core/migrations/0150_dd_bootstrap.once.sql",
+      "rule": {
+        "if": [
+          {
+            "and": [
+              {
+                "==": [
+                  {
+                    "substr": [
+                      {
+                        "var": "table_name"
+                      },
+                      -6
+                    ]
+                  },
+                  "_links"
+                ]
+              },
+              {
+                "or": [
+                  {
+                    "==": [
+                      {
+                        "var": "field_name"
+                      },
+                      {
+                        "cat": [
+                          {
+                            "substr": [
+                              {
+                                "var": "table_name"
+                              },
+                              0,
+                              -6
+                            ]
+                          },
+                          "_id"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "==": [
+                      {
+                        "var": "field_name"
+                      },
+                      "is_parent"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "readonly",
+          "required"
+        ]
+      }
+    },
+    {
+      "file": "apps/_core/migrations/0150_dd_bootstrap.once.sql",
+      "rule": {
+        "if": [
+          {
+            "and": [
+              {
+                "==": [
+                  {
+                    "substr": [
+                      {
+                        "var": "table_name"
+                      },
+                      -6
+                    ]
+                  },
+                  "_links"
+                ]
+              },
+              {
+                "==": [
+                  {
+                    "var": "field_name"
+                  },
+                  "attached_to"
+                ]
+              }
+            ]
+          },
+          "readonly",
+          "required"
+        ]
+      }
+    },
+    {
+      "file": "apps/_core/migrations/0450_attachables.sql",
+      "rule": {
+        "!=": [
+          {
+            "var": "attached_to"
+          },
+          ""
+        ]
+      }
+    },
+    {
+      "file": "apps/_core/migrations/0450_attachables.sql",
+      "rule": {
+        "==": [
+          {
+            "var": "created_by"
+          },
+          {
+            "var": "$user_id"
+          }
+        ]
+      }
+    },
+    {
+      "file": "apps/_core/migrations/0450_attachables.sql",
+      "rule": {
+        "var": "$role_ids"
+      }
+    },
+    {
+      "file": "apps/_core/migrations/0450_attachables.sql",
+      "rule": {
+        "var": "$user_id"
       }
     },
     {

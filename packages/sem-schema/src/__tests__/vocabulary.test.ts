@@ -22,9 +22,9 @@ describe('Vocabulary Definition Tests', () => {
     });
 
     // A declared type must be one the format allows; its jsonType, with integer and number
-    // interchangeable. reference and parent are tested below: they also take string keys.
+    // interchangeable. Formats with several types (json, reference, ...) are tested below.
     const singleTypeFormats = formats
-      .filter((entry) => !Array.isArray(entry.jsonType) && !['reference', 'parent'].includes(entry.const))
+      .filter((entry) => !Array.isArray(entry.jsonType))
       .map((entry) => [entry.const, entry.jsonType as string]);
 
     it.each(singleTypeFormats)('should accept format: "%s" with its own type "%s"', (format, type) => {
@@ -44,7 +44,17 @@ describe('Vocabulary Definition Tests', () => {
       }
     });
 
-    it.each(['json', 'file', 'jsonlogic'])('should accept format: "%s" with every type', (format) => {
+    it.each([
+      'json',
+      'file',
+      'jsonlogic',
+      'jsonlogic-select',
+      'jsonlogic-filter',
+      'jsonlogic-validation',
+      'jsonlogic-computed',
+      'jsonlogic-input-type',
+      'jsonlogic-rollup'
+    ])('should accept format: "%s" with every type', (format) => {
       for (const type of ['string', 'integer', 'number', 'boolean', 'object', 'array', 'null']) {
         expect(validateSchema({ type, format }).valid).toBe(true);
       }
@@ -64,6 +74,64 @@ describe('Vocabulary Definition Tests', () => {
         expect(result.valid).toBe(false);
         expect(result.errors?.[0]?.message).toContain(`Format "${format}" is not compatible with type "${type}"`);
       }
+    });
+
+    it.each(['reference', 'parent'])('should accept format: "%s" with no type or a type list of integer and string', (format) => {
+      expect(validateSchema({ format }).valid).toBe(true);
+      expect(validateSchema({ type: ['integer', 'string'], format }).valid).toBe(true);
+    });
+
+    it.each(['reference', 'parent'])('should reject format: "%s" with type "null" or a type list containing it', (format) => {
+      for (const type of ['null', ['integer', 'null']]) {
+        const result = validateSchema({ type, format });
+        expect(result.valid).toBe(false);
+        expect(result.errors?.[0]?.message).toContain(`Format "${format}" is not compatible with type`);
+      }
+    });
+
+    it('should accept format: "multi-reference" with type "array" or no type', () => {
+      expect(validateSchema({ type: 'array', format: 'multi-reference' }).valid).toBe(true);
+      expect(validateSchema({ format: 'multi-reference' }).valid).toBe(true);
+    });
+
+    it.each(['integer', 'number', 'string'])('should reject format: "multi-reference" with type "%s", the type of one key', (type) => {
+      const result = validateSchema({ type, format: 'multi-reference' });
+      expect(result.valid).toBe(false);
+      expect(result.errors?.[0]?.message).toBe(`Format "multi-reference" is not compatible with type "${type}". Expected type "array"`);
+    });
+
+    it.each(['integer', 'number', 'string', ['integer', 'string']])('should accept format: "multi-reference" with items of type %j', (type) => {
+      expect(validateSchema({ format: 'multi-reference', items: { type } }).valid).toBe(true);
+    });
+
+    it('should accept format: "multi-reference" with items that carry a format of their own', () => {
+      expect(validateSchema({ format: 'multi-reference', items: { type: 'string', format: 'uuid' } }).valid).toBe(true);
+      expect(validateSchema({ format: 'multi-reference', items: { format: 'reference' } }).valid).toBe(true);
+    });
+
+    it.each(['boolean', 'object', 'array', 'null'])('should reject format: "multi-reference" with items of type "%s"', (type) => {
+      const result = validateSchema({ format: 'multi-reference', items: { type } });
+      expect(result.valid).toBe(false);
+      expect(result.errors?.[0]).toMatchObject({
+        schemaPath: '#/items',
+        keyword: 'format',
+        message: `Format "multi-reference" is not compatible with items of type "${type}". Expected items of type "integer" or "string" or "number"`
+      });
+    });
+
+    it('should reject format: "multi-reference" with an item type list containing a type that is not a key', () => {
+      const result = validateSchema({ format: 'multi-reference', items: { type: ['integer', 'null'] } });
+      expect(result.valid).toBe(false);
+      expect(result.errors?.[0]?.message).toContain('not compatible with items of type "integer, null"');
+    });
+
+    it('should reject format: "multi-reference" with items of a wrong type in a nested property', () => {
+      const result = validateSchema({
+        type: 'object',
+        properties: { tags: { format: 'multi-reference', items: { type: 'boolean' } } }
+      });
+      expect(result.valid).toBe(false);
+      expect(result.errors?.[0]).toMatchObject({ schemaPath: '#/properties/tags/items', keyword: 'format' });
     });
 
     it('should accept format: "reference-polymorph" with type "string" or no type', () => {

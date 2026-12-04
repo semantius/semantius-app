@@ -1,5 +1,7 @@
 /**
- * Static validation of JsonLogic values for the `jsonlogic` format.
+ * Static validation of JsonLogic values for the `jsonlogic` format and its kinds
+ * (jsonlogic-select, jsonlogic-validation, ...; filter and rollup check the rule under
+ * `filter` with validateJsonLogicDefinition).
  *
  * Checks a rule without running it, against the operator set of the Semantius
  * backend (see ./operators.ts). Accepted values:
@@ -54,25 +56,50 @@ const isNonEmptyString = (value: unknown): value is string => typeof value === '
 const quoteList = (values: readonly string[]): string => values.map((v) => `"${v}"`).join(', ');
 
 export function validateJsonLogic(input: unknown): JsonLogicIssue[] {
-  let value: unknown = input;
-  if (typeof input === 'string') {
-    if (input.trim() === '') return [];
-    const parsed = parseJsonText(input);
-    if (!parsed.ok) return [parsed.issue];
-    value = parsed.value;
-  } else {
-    const jsonIssues = checkJsonValue(input);
-    if (jsonIssues.length > 0) return jsonIssues;
-  }
+  const { value, issues } = readJson(input);
+  if (issues.length > 0 || value === undefined) return issues;
+  checkRule(value, '', issues);
+  return issues;
+}
 
-  const issues: JsonLogicIssue[] = [];
+/**
+ * Static validation of a definition that carries a JsonLogic rule under `filter`, for the
+ * `jsonlogic-filter` and `jsonlogic-rollup` formats: an object whose `filter` is checked as validateJsonLogic
+ * checks a rule, with the full operator set. The other properties are not checked yet
+ * (docs/jsonlogic-validation-plan.md). As for a rule, the value may be JSON text, and
+ * `null`, `""` and `{}` mean "no definition" and are valid.
+ */
+export function validateJsonLogicDefinition(input: unknown): JsonLogicIssue[] {
+  const { value, issues } = readJson(input);
+  if (issues.length > 0 || value === undefined || value === null) return issues;
+  if (!isObject(value)) {
+    return [{ path: '', message: 'must be an object with its JsonLogic rule under "filter"' }];
+  }
+  if ('filter' in value) checkRule(value.filter, pointer('', 'filter'), issues);
+  return issues;
+}
+
+/**
+ * The JSON value of an input. A string is JSON text (as an editor hands it back) and is
+ * parsed; any other value must be real JSON. Blank text is "no value": value is undefined.
+ */
+function readJson(input: unknown): { value?: JsonValue; issues: JsonLogicIssue[] } {
+  if (typeof input === 'string') {
+    if (input.trim() === '') return { issues: [] };
+    const parsed = parseJsonText(input);
+    return parsed.ok ? { value: parsed.value as JsonValue, issues: [] } : { issues: [parsed.issue] };
+  }
+  return { value: input as JsonValue, issues: checkJsonValue(input) };
+}
+
+/** Check a parsed rule, or an array of entries carrying rules, found at path. */
+function checkRule(value: JsonValue, path: string, issues: JsonLogicIssue[]): void {
   const entryKind = detectEntryKind(value);
   if (entryKind) {
-    validateEntries(value as JsonValue[], entryKind, issues);
+    validateEntries(value as JsonValue[], entryKind, path, issues);
   } else {
-    walk(value as JsonValue, '', ROOT_SCOPE, issues);
+    walk(value, path, ROOT_SCOPE, issues);
   }
-  return issues;
 }
 
 /**
@@ -88,9 +115,14 @@ function detectEntryKind(value: unknown): 'computed_fields' | 'validation_rules'
     : 'computed_fields';
 }
 
-function validateEntries(entries: JsonValue[], kind: 'computed_fields' | 'validation_rules', issues: JsonLogicIssue[]): void {
+function validateEntries(
+  entries: JsonValue[],
+  kind: 'computed_fields' | 'validation_rules',
+  basePath: string,
+  issues: JsonLogicIssue[]
+): void {
   entries.forEach((entry, index) => {
-    const path = pointer('', index);
+    const path = pointer(basePath, index);
     if (!isObject(entry)) {
       issues.push({ path, message: `${kind} entry must be an object` });
       return;

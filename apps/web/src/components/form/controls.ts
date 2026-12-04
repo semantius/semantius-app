@@ -93,6 +93,14 @@ export const controls: Record<FormatName, FormatEntry> = {
   // submit; an empty editor saves the property's `default`.
   json: jsonEditor,
   jsonlogic: jsonEditor,
+  // The kinds say what a rule is for; each validates the same as jsonlogic
+  // and is edited the same way.
+  'jsonlogic-select': jsonEditor,
+  'jsonlogic-filter': jsonEditor,
+  'jsonlogic-validation': jsonEditor,
+  'jsonlogic-computed': jsonEditor,
+  'jsonlogic-input-type': jsonEditor,
+  'jsonlogic-rollup': jsonEditor,
   object: jsonEditor,
   array: jsonEditor,
 
@@ -173,4 +181,7 @@ export const controls: Record<FormatName, FormatEntry> = {
   number: compact(InputNumber),
 
   boolean: compact(InputBoolean),
+  // A predefined filter: the boolean the database computes from the field's
+  // filter definition. There is no column; get_schema ships it disabled.
+  filter: compact(InputBoolean),
 }
