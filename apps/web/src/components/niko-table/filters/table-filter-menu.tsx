@@ -862,14 +862,14 @@ export function TableFilterMenu<TData>({
   const labelId = React.useId()
   const descriptionId = React.useId()
   const [open, setOpen] = React.useState(false)
-  const [activeTab, setActiveTab] = React.useState<FilterMenuTab>(() =>
-    filterMenuTabFor(controlledFilters ?? [], filterColumns),
-  )
   const addButtonRef = React.useRef<HTMLButtonElement>(null)
 
   // Initialize filters from table state (replaces initialization useEffect)
   const initialFilters = useInitialFilters(table, controlledFilters)
   const [internalFilters, setInternalFilters] = React.useState(initialFilters)
+  const [activeTab, setActiveTab] = React.useState<FilterMenuTab>(() =>
+    filterMenuTabFor(initialFilters, filterColumns),
+  )
 
   // Use controlled values if provided, otherwise use internal state
   const filters = controlledFilters ?? internalFilters
@@ -878,6 +878,7 @@ export function TableFilterMenu<TData>({
   // Handler that works with both controlled and internal state
   const onFiltersChange = React.useCallback(
     (newFilters: ExtendedColumnFilter<TData>[] | null) => {
+      if (!newFilters?.length) setActiveTab("select")
       if (controlledOnFiltersChange) {
         controlledOnFiltersChange(newFilters)
       } else {
@@ -969,10 +970,20 @@ export function TableFilterMenu<TData>({
     onJoinOperatorChange?.() // Legacy - individual filters handle their own join operators
   }, [onFiltersChange, onJoinOperatorChange])
 
+  const onOpenChange = React.useCallback(
+    (nextOpen: boolean) => {
+      setOpen(nextOpen)
+      if (nextOpen && filterColumns.length > 0) {
+        setActiveTab(filterMenuTabFor(filters, filterColumns))
+      }
+    },
+    [filterColumns, filters],
+  )
+
   // Toggle filter menu with 'F' key
   useKeyboardShortcut({
     key: KEYBOARD_SHORTCUTS.FILTER_TOGGLE,
-    onTrigger: () => setOpen(prev => !prev),
+    onTrigger: () => onOpenChange(!open),
   })
 
   // Remove last filter with Shift+F
@@ -1092,12 +1103,7 @@ export function TableFilterMenu<TData>({
     >
       <Popover
         open={open}
-        onOpenChange={nextOpen => {
-          setOpen(nextOpen)
-          if (nextOpen && filterColumns.length > 0) {
-            setActiveTab(filterMenuTabFor(filters, filterColumns))
-          }
-        }}
+        onOpenChange={onOpenChange}
       >
         <PopoverTrigger
           render={<Button variant="outline" size="sm" title={t("Open filter menu (F)")} />}

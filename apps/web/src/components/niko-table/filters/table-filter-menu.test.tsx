@@ -117,4 +117,29 @@ describe('filter column menu', () => {
     expect(screen.getByRole('option', { name: 'Name' })).toBeInTheDocument()
     expect(screen.queryByRole('option', { name: 'Active users' })).not.toBeInTheDocument()
   })
+
+  it('returns to Select when the last custom filter is cleared', async () => {
+    const user = userEvent.setup()
+    render(
+      <FilterHarness
+        initialFilters={[
+          {
+            id: 'name',
+            value: 'John',
+            variant: 'text',
+            operator: 'ilike',
+            joinOperator: 'and',
+            filterId: 'name-filter',
+          },
+        ]}
+      />,
+    )
+
+    await user.click(screen.getByRole('button', { name: /Filter/ }))
+    expect(screen.getByRole('tab', { name: 'Custom' })).toHaveAttribute('aria-selected', 'true')
+    await user.click(screen.getByRole('button', { name: 'Reset filters' }))
+
+    expect(screen.getByRole('tab', { name: 'Select' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByTestId('filter-state')).toHaveTextContent('[]')
+  })
 })
