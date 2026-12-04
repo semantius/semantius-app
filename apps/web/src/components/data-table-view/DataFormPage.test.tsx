@@ -61,7 +61,7 @@ describe('DataFormPage attachables', () => {
     expect(await screen.findByRole('tab', { name: 'Comments' })).toBeTruthy()
     expect(screen.getByRole('tab', { name: 'Files' })).toBeTruthy()
     expect(screen.getByRole('tab', { name: 'Tasks' })).toBeTruthy()
-    expect(screen.getByRole('tabpanel')).toHaveTextContent('comments')
+    expect(await screen.findByText('No Comments found')).toBeTruthy()
   })
 
   it('does not show the panel on an add-record form', async () => {
