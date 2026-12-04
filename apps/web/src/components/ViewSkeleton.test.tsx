@@ -44,6 +44,7 @@ describe('ViewSkeleton', () => {
         // Skipped, exactly as the real grid skips them.
         _label: { type: 'string', format: 'text', ctype: '_label' },
         owner_id_label: { type: 'string', format: 'text', ctype: 'fk_label' },
+        is_active: { type: 'boolean', format: 'filter', ctype: 'filter' },
         created_at: { type: 'string', format: 'date-time' },
         created_by: { type: 'string', format: 'text' },
         updated_by: { type: 'string', format: 'text' },

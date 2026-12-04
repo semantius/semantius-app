@@ -81,6 +81,8 @@ import {
   SortableItemHandle,
   SortableOverlay,
 } from "@/components/ui-ext/sortable"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui-ext/tabs"
+import type { PresetFilter } from "@/lib/filterColumns"
 import { dataTableConfig } from "../config/data-table"
 import {
   getDefaultFilterOperator,
@@ -815,13 +817,23 @@ interface TableFilterMenuProps<TData> extends React.ComponentProps<
   joinOperator?: JoinOperator
   onJoinOperatorChange?: (operator: JoinOperator) => void
   optionsByColumn?: Record<string, Option[]>
+  /**
+   * Predefined boolean filters that are not grid columns. When any are given,
+   * the menu shows a Select tab listing them beside the Custom tab (the
+   * column filter builder). Choosing one is the filter `<id> eq true`; at most
+   * one is active, ANDed with the custom filters.
+   */
+  presetFilters?: PresetFilter[]
 }
+
+type FilterMenuTab = "select" | "custom"
 
 export function TableFilterMenu<TData>({
   table,
   filters: controlledFilters,
   onFiltersChange: controlledOnFiltersChange,
   optionsByColumn,
+  presetFilters,
   // Legacy properties ignored: joinOperator, onJoinOperatorChange - now uses individual joinOperators
   ...props
 }: Omit<
@@ -836,6 +848,7 @@ export function TableFilterMenu<TData>({
   const labelId = React.useId()
   const descriptionId = React.useId()
   const [open, setOpen] = React.useState(false)
+  const [tab, setTab] = React.useState<FilterMenuTab>("select")
   const addButtonRef = React.useRef<HTMLButtonElement>(null)
 
   // Initialize filters from table state (replaces initialization useEffect)
@@ -879,6 +892,64 @@ export function TableFilterMenu<TData>({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [table, table.options.columns])
 
+  // Filters on a preset id belong to the Select tab; everything else is the
+  // Custom tab's. Without presets every filter is a custom one.
+  const presetIds = React.useMemo(
+    () => new Set((presetFilters ?? []).map(preset => preset.id)),
+    [presetFilters],
+  )
+  const hasPresets = presetIds.size > 0
+  const presetPart = React.useMemo(
+    () => filters.filter(filter => presetIds.has(String(filter.id))),
+    [filters, presetIds],
+  )
+  const customFilters = React.useMemo(
+    () => filters.filter(filter => !presetIds.has(String(filter.id))),
+    [filters, presetIds],
+  )
+  const selectedPresetId = presetPart.find(
+    filter => filter.operator === FILTER_OPERATORS.EQ && String(filter.value) === "true",
+  )?.id
+
+  const onCustomFiltersChange = React.useCallback(
+    (nextCustom: ExtendedColumnFilter<TData>[] | null) => {
+      const merged = [...presetPart, ...(nextCustom ?? [])]
+      onFiltersChange(merged.length > 0 ? merged : null)
+    },
+    [presetPart, onFiltersChange],
+  )
+
+  const onPresetSelect = React.useCallback(
+    (presetId: string) => {
+      const next: ExtendedColumnFilter<TData>[] = []
+      if (presetId !== selectedPresetId) {
+        const filterWithoutId = {
+          id: presetId as Extract<keyof TData, string>,
+          value: "true",
+          variant: FILTER_VARIANTS.BOOLEAN,
+          operator: FILTER_OPERATORS.EQ,
+          joinOperator: JOIN_OPERATORS.AND,
+        }
+        next.push({ ...filterWithoutId, filterId: createFilterId(filterWithoutId) })
+      }
+      const merged = [...next, ...customFilters]
+      onFiltersChange(merged.length > 0 ? merged : null)
+    },
+    [selectedPresetId, customFilters, onFiltersChange],
+  )
+
+  // The tab is chosen each time the menu opens: Select when a preset is active
+  // or nothing is filtered, Custom when only column filters are.
+  const onOpenChange = React.useCallback(
+    (nextOpen: boolean) => {
+      if (nextOpen) {
+        setTab(presetPart.length === 0 && customFilters.length > 0 ? "custom" : "select")
+      }
+      setOpen(nextOpen)
+    },
+    [presetPart.length, customFilters.length],
+  )
+
   const onFilterAdd = React.useCallback(() => {
     const column = columns[0]
 
@@ -895,16 +966,16 @@ export function TableFilterMenu<TData>({
     }
 
     // Use current filter length as index to ensure unique IDs
-    const newFilterIndex = filters.length
+    const newFilterIndex = customFilters.length
 
-    onFiltersChange([
-      ...filters,
+    onCustomFiltersChange([
+      ...customFilters,
       {
         ...filterWithoutId,
         filterId: createFilterId(filterWithoutId, newFilterIndex),
       },
     ])
-  }, [columns, filters, onFiltersChange])
+  }, [columns, customFilters, onCustomFiltersChange])
 
   const onFilterUpdate = React.useCallback(
     (
@@ -935,15 +1006,16 @@ export function TableFilterMenu<TData>({
     [filters, onFiltersChange],
   )
 
+  // Clears the Custom tab only; a selected preset stays.
   const onFiltersReset = React.useCallback(() => {
-    onFiltersChange(null)
+    onCustomFiltersChange(null)
     onJoinOperatorChange?.() // Legacy - individual filters handle their own join operators
-  }, [onFiltersChange, onJoinOperatorChange])
+  }, [onCustomFiltersChange, onJoinOperatorChange])
 
   // Toggle filter menu with 'F' key
   useKeyboardShortcut({
     key: KEYBOARD_SHORTCUTS.FILTER_TOGGLE,
-    onTrigger: () => setOpen(prev => !prev),
+    onTrigger: () => onOpenChange(!open),
   })
 
   // Remove last filter with Shift+F
@@ -963,21 +1035,65 @@ export function TableFilterMenu<TData>({
     (reorderedFilters: ExtendedColumnFilter<TData>[]) => {
       // Normalize join operators when filters are reordered
       const normalizedFilters = normalizeFilterJoinOperators(
-        filters,
+        customFilters,
         reorderedFilters,
       )
-      onFiltersChange(normalizedFilters)
+      onCustomFiltersChange(normalizedFilters)
     },
-    [filters, onFiltersChange],
+    [customFilters, onCustomFiltersChange],
+  )
+
+  const customPanel = (
+    <>
+      {customFilters.length > 0 ? (
+        <SortableContent asChild>
+          <ul className="flex max-h-[300px] flex-col gap-2 overflow-y-auto p-1">
+            {customFilters.map((filter, index) => (
+              <TableFilterItem<TData>
+                key={filter.filterId}
+                filter={filter}
+                index={index}
+                filterItemId={`${id}-filter-${filter.filterId}`}
+                columns={columns}
+                onFilterUpdate={onFilterUpdate}
+                onFilterRemove={onFilterRemove}
+              />
+            ))}
+          </ul>
+        </SortableContent>
+      ) : null}
+      <div className="flex w-full items-center gap-2">
+        <Button
+          size="sm"
+          className="rounded"
+          ref={addButtonRef}
+          onClick={onFilterAdd}
+          title={t("Add a new filter")}
+        >
+          {t("Add filter")}
+        </Button>
+        {customFilters.length > 0 ? (
+          <Button
+            variant="outline"
+            size="sm"
+            className="rounded"
+            onClick={onFiltersReset}
+            title={t("Clear all filters")}
+          >
+            {t("Reset filters")}
+          </Button>
+        ) : null}
+      </div>
+    </>
   )
 
   const menu = (
     <Sortable
-      value={filters}
+      value={customFilters}
       onValueChange={handleFiltersReorder}
       getItemValue={item => item.filterId}
     >
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover open={open} onOpenChange={onOpenChange}>
         <PopoverTrigger
           render={<Button variant="outline" size="sm" title={t("Open filter menu (F)")} />}
         >
@@ -1014,45 +1130,53 @@ export function TableFilterMenu<TData>({
                 : t("Add filters to refine your rows.")}
             </p>
           </div>
-          {filters.length > 0 ? (
-            <SortableContent asChild>
-              <ul className="flex max-h-[300px] flex-col gap-2 overflow-y-auto p-1">
-                {filters.map((filter, index) => (
-                  <TableFilterItem<TData>
-                    key={filter.filterId}
-                    filter={filter}
-                    index={index}
-                    filterItemId={`${id}-filter-${filter.filterId}`}
-                    columns={columns}
-                    onFilterUpdate={onFilterUpdate}
-                    onFilterRemove={onFilterRemove}
-                  />
-                ))}
-              </ul>
-            </SortableContent>
-          ) : null}
-          <div className="flex w-full items-center gap-2">
-            <Button
-              size="sm"
-              className="rounded"
-              ref={addButtonRef}
-              onClick={onFilterAdd}
-              title={t("Add a new filter")}
+          {hasPresets ? (
+            <Tabs
+              value={tab}
+              onValueChange={value => {
+                if (value === "select" || value === "custom") setTab(value)
+              }}
+              className="flex w-full flex-col gap-3.5"
             >
-              {t("Add filter")}
-            </Button>
-            {filters.length > 0 ? (
-              <Button
-                variant="outline"
-                size="sm"
-                className="rounded"
-                onClick={onFiltersReset}
-                title={t("Clear all filters")}
-              >
-                {t("Reset filters")}
-              </Button>
-            ) : null}
-          </div>
+              <TabsList variant="line" className="shrink-0">
+                <TabsTrigger value="select">{t("Select")}</TabsTrigger>
+                <TabsTrigger value="custom">{t("Custom")}</TabsTrigger>
+              </TabsList>
+              <TabsContent value="select">
+                <ul className="flex max-h-[300px] flex-col gap-0.5 overflow-y-auto p-1">
+                  {(presetFilters ?? []).map(preset => {
+                    const selected = preset.id === selectedPresetId
+                    return (
+                      <li key={preset.id}>
+                        <button
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => onPresetSelect(preset.id)}
+                          className="flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          <Check
+                            aria-hidden="true"
+                            className={cn("mt-0.5 size-4 shrink-0", !selected && "invisible")}
+                          />
+                          <span className="flex min-w-0 flex-col">
+                            <span className="font-medium">{preset.label}</span>
+                            {preset.description ? (
+                              <span className="text-xs text-muted-foreground">{preset.description}</span>
+                            ) : null}
+                          </span>
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </TabsContent>
+              <TabsContent value="custom" className="flex flex-col gap-3.5">
+                {customPanel}
+              </TabsContent>
+            </Tabs>
+          ) : (
+            customPanel
+          )}
         </PopoverContent>
       </Popover>
       <SortableOverlay>

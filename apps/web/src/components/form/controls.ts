@@ -120,6 +120,8 @@ export const controls: Record<FormatName, FormatEntry> = {
   reference: text(InputReference),
   parent: text(InputReference),
   'reference-polymorph': text(InputReferencePolymorph),
+  // An array of keys, edited as JSON until it has a picker of its own.
+  'multi-reference': jsonEditor,
   enum: text(InputEnum),
 
   // Catalog extras: color is an HTML color string with a dropdown picker,

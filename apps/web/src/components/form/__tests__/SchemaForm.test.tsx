@@ -1098,6 +1098,50 @@ describe('SchemaForm', () => {
       expect(screen.getAllByLabelText(/^module$/i)).toHaveLength(1)
       expect(screen.queryByLabelText(/^entity$/i)).not.toBeInTheDocument()
     })
+
+    // users.is_active_user: a predefined filter has no column, so the form
+    // neither draws it nor sends it, even when the record carries a value.
+    it('should neither render nor submit ctype filter fields', async () => {
+      const user = userEvent.setup()
+      const onSubmit = vi.fn()
+
+      const schema: SchemaObject = {
+        type: 'object',
+        properties: {
+          display_name: { type: 'string', format: 'text', title: 'Display Name', inputMode: 'required' },
+          is_active_user: {
+            type: 'boolean',
+            format: 'filter',
+            title: 'Active users',
+            ctype: 'filter',
+            inputMode: 'disabled',
+            writable: false,
+            filter: { filter: { '==': [{ var: 'is_agent' }, false] } },
+          },
+        },
+      }
+
+      render(
+        <SchemaForm
+          schema={schema}
+          initialValue={{ display_name: '', is_active_user: true }}
+          onSubmit={onSubmit}
+          formMode="edit"
+        />
+      )
+
+      expect(screen.queryByLabelText(/active users/i)).not.toBeInTheDocument()
+
+      await user.type(screen.getByLabelText(/display name/i), 'Ada')
+      await user.click(screen.getByRole('button', { name: /submit/i }))
+
+      await waitFor(() => {
+        expect(onSubmit).toHaveBeenCalled()
+      })
+      const submittedData = onSubmit.mock.calls[0][0]
+      expect(submittedData).toHaveProperty('display_name', 'Ada')
+      expect(submittedData).not.toHaveProperty('is_active_user')
+    })
   })
 })
 
