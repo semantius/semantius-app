@@ -5,6 +5,7 @@ import { assertSupportedFormats, resolveControl } from './resolveControl'
 import { generateDefaultValue, isSyntheticLabelField } from './formDefaults'
 import { isAttachableWriteGuardField } from './attachables'
 import { isEmptyFileMeta, isPersistedFileMeta, parseFileMeta } from '@/lib/fileMeta'
+import { isFilterColumn } from '@/lib/filterColumns'
 import { withRuleContext, type RecordContext } from '@/lib/ruleContext'
 import { modelDefault } from '@/lib/modelDefaults'
 import { appError } from '@/lib/appError'
@@ -693,6 +694,7 @@ export function SchemaForm({ schema, initialValue, onSubmit, formMode = 'edit', 
         // makes PostgREST reject the whole write with PGRST204. They're also
         // 'readonly', so in edit mode they would otherwise be submitted.
         if (isSyntheticLabelField(propSchema)) return false
+        if (isFilterColumn(propSchema)) return false
         if (isAttachableWriteGuardField(key)) return false
         // The server owns a derived value: a hidden or readonly one is left out
         // like a disabled one. See DERIVED_CTYPES.
@@ -1161,6 +1163,7 @@ export function SchemaForm({ schema, initialValue, onSubmit, formMode = 'edit', 
             // columns — don't render them as form fields (mirrors the grid renderers,
             // and avoids a duplicate label field beside the real reference field).
             if (isSyntheticLabelField(propSchema)) return null
+            if (isFilterColumn(propSchema)) return null
             if (isAttachableWriteGuardField(key)) return null
 
             const inputTypeRule = (propSchema as any).input_type_rule

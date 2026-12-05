@@ -796,6 +796,17 @@ describe('idColumnForEntity', () => {
     ).toBe('product_id')
   })
 
+  it('matches the table when reference_table carries a search filter', () => {
+    expect(
+      idColumnForEntity(
+        {
+          owner: { reference_table: 'users:is_active_user', reference_table_id_column: 'id' },
+        },
+        'users',
+      ),
+    ).toBe('id')
+  })
+
   it('defaults to id', () => {
     expect(idColumnForEntity(undefined, 'products')).toBe('id')
     expect(idColumnForEntity({ name: { reference_table: 'suppliers' } }, 'products')).toBe('id')
