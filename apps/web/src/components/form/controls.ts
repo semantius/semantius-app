@@ -187,3 +187,4 @@ export const controls: Record<FormatName, FormatEntry> = {
   // filter definition. There is no column; get_schema ships it disabled.
   filter: compact(InputBoolean),
 }
+controls['multi-reference'] = { ...jsonEditor, gridColumn: true } // TMP: shows multi-reference in the grid; delete this line to hide it again

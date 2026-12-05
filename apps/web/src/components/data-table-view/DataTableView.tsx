@@ -825,9 +825,6 @@ export function DataTableView({
       // to be listed here and is not a catalog format at all.)
       if (resolveControl({ format: property.format })?.gridColumn === false) continue
 
-      // multi-reference columns are not shown in the grid.
-      // TMP SHOW if (property.format === 'multi-reference') continue
-
       const variant = getFilterVariant(property)
       // Numeric columns are right-aligned (cells via text-right below, header via
       // justify-end + a text-right title) so the heading lines up with the figures.
