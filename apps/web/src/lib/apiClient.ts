@@ -270,6 +270,33 @@ export async function callRpc<TResult = unknown, TParams = Record<string, unknow
 export const AUTO_LABEL: boolean = true
 
 /**
+ * Whether a field has a `<field>_label` companion to select and render.
+ *
+ * Only the single-key formats do: the database generates a label column for
+ * every `reference` and `parent` field, and for nothing else. Other formats
+ * carry `reference_table` too, with no label behind it: `multi-reference` is
+ * an array of keys, and `reference-polymorph` keeps its target table in the
+ * value. Requesting `attachables_label` for the `multi-reference` field on
+ * `entities` failed the whole grid query with 42703, so the test is the
+ * format, not the presence of `reference_table`.
+ *
+ * `get_schema` leaves `reference_table_label_column` out when the target
+ * entity is hidden from the user (see InputReference), so that is checked too.
+ *
+ * The query (`buildPostgRESTSelect`) and the grid cell (DataTableView) both
+ * read this, so they cannot disagree about which fields have a label.
+ */
+export function hasLabelColumn<P extends {
+  format?: string
+  reference_table?: string
+  reference_table_label_column?: string
+}>(property: P): property is P & { reference_table: string; reference_table_label_column: string } {
+  return (property.format === 'reference' || property.format === 'parent')
+    && !!property.reference_table
+    && !!property.reference_table_label_column
+}
+
+/**
  * Build PostgREST select clause with embedded resources for foreign key references
  *
  * Analyzes entity metadata to detect reference fields (foreign keys) and builds
@@ -310,16 +337,12 @@ export function buildPostgRESTSelect(metadata: EntityMetadata, autoLabel: boolea
     // Always include the field itself (the ID)
     selects.push(fieldName)
 
-    // A polymorph value is `entity-name:id`; the target table is not a single
-    // FK, so there is no `{field}_label` column or embed to request. The grid
-    // and the form load that label asynchronously.
-    if (property.format === 'reference-polymorph') continue
-    
-    // If field has a foreign key reference, add aliased embedded resource.
-    // Use PostgREST's FK-column embed form: alias:fk_column(label_column).
-    // Embedding by FK column (rather than table!fk hint) disambiguates
-    // self-joins and multiple FKs to the same table without PGRST201.
-    if (property.reference_table && property.reference_table_label_column) {
+    // A reference or parent field also gets its label (see hasLabelColumn).
+    // The legacy path uses PostgREST's FK-column embed form:
+    // alias:fk_column(label_column). Embedding by FK column (rather than a
+    // table!fk hint) disambiguates self-joins and multiple FKs to the same
+    // table without PGRST201.
+    if (hasLabelColumn(property)) {
       if (autoLabel) {
         // DB-generated function / computed column returns the label string
         // directly, so request it as a plain column (no embedding).

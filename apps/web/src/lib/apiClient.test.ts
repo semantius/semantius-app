@@ -138,6 +138,7 @@ describe('apiClient', () => {
           product_name: { type: 'string' },
           category_id: {
             type: 'integer',
+            format: 'reference',
             reference_table: 'product_categories',
             reference_table_label_column: 'category_name',
           },
@@ -156,6 +157,7 @@ describe('apiClient', () => {
           product_name: { type: 'string' },
           category_id: {
             type: 'integer',
+            format: 'reference',
             reference_table: 'product_categories',
             reference_table_label_column: 'category_name',
           },
@@ -174,11 +176,13 @@ describe('apiClient', () => {
           id: { type: 'integer' },
           user_id: {
             type: 'integer',
+            format: 'reference',
             reference_table: 'users',
             reference_table_label_column: 'name',
           },
           assigned_by: {
             type: 'integer',
+            format: 'reference',
             reference_table: 'users',
             reference_table_label_column: 'name',
           },
@@ -203,6 +207,7 @@ describe('apiClient', () => {
           _label: { type: 'string', ctype: '_label' },
           supplier_id: {
             type: 'integer',
+            format: 'reference',
             reference_table: 'suppliers',
             reference_table_label_column: 'company_name',
           },
@@ -231,12 +236,48 @@ describe('apiClient', () => {
       expect(buildPostgRESTSelect(metadata, false)).toBe('id,target')
     })
 
+    it('requests the _label for a parent field', () => {
+      const metadata = {
+        properties: {
+          order_id: {
+            type: 'integer',
+            format: 'parent',
+            reference_table: 'orders',
+            reference_table_label_column: 'label',
+          },
+        },
+      }
+      expect(buildPostgRESTSelect(metadata, true)).toBe('order_id,order_id_label')
+      expect(buildPostgRESTSelect(metadata, false)).toBe('order_id,order_id_label:order_id(label)')
+    })
+
+    it('does not request a _label for multi-reference, which has reference_table but no label column', () => {
+      // The `attachables` field on `entities`, as get_schema ships it. Asking
+      // for `attachables_label` failed the whole grid query with 42703.
+      const metadata = {
+        properties: {
+          table_name: { type: 'string' },
+          attachables: {
+            type: 'array',
+            items: { type: 'string' },
+            format: 'multi-reference',
+            reference_table: 'entity_attachables:attachable',
+            reference_table_id_column: 'table_name',
+            reference_table_label_column: 'singular_label',
+          },
+        },
+      }
+      expect(buildPostgRESTSelect(metadata, true)).toBe('table_name,attachables')
+      expect(buildPostgRESTSelect(metadata, false)).toBe('table_name,attachables')
+    })
+
     it('only adds _label field when both reference_table and reference_table_label_column are present', () => {
       const metadata = {
         properties: {
           id: { type: 'integer' },
           category_id: {
             type: 'integer',
+            format: 'reference',
             reference_table: 'product_categories',
             // Missing reference_table_label_column
           },

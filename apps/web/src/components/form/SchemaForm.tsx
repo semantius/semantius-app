@@ -1190,7 +1190,17 @@ export function SchemaForm({ schema, initialValue, onSubmit, formMode = 'edit', 
               // assertSupportedFormats() ran at the top of this render: a
               // missing format already threw, and an unknown name already
               // logged. resolveControl falls unknown names back to `text`.
-              const ControlComponent = resolveControl({ format })!.control
+              // A catalog format with no registry entry resolves to nothing:
+              // throw naming the field and the format, instead of crashing on
+              // `.control` of undefined.
+              const entry = resolveControl({ format })
+              if (!entry) {
+                throw appError({
+                  message: '{label} ({field}) has the format {format}, which has no control.',
+                  values: { label, field: key, format: String(format) },
+                })
+              }
+              const ControlComponent = entry.control
 
               // Skip validation for readonly, disabled, and hidden fields
               const shouldValidate = inputMode === 'default' || inputMode === 'required'

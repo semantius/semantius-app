@@ -16,7 +16,7 @@ import { useConfirmDelete } from '@/hooks/useConfirmDelete'
 import { useUserHasPermission } from '@/hooks/useUserPermissions'
 import { GRID_PINNING_MIN_WIDTH_REM, useMinWidth } from '@/hooks/use-min-width'
 import { ConfirmDeleteDialog } from '@/components/ConfirmDeleteDialog'
-import { buildPostgRESTSelect, AUTO_LABEL } from '@/lib/apiClient'
+import { buildPostgRESTSelect, AUTO_LABEL, hasLabelColumn } from '@/lib/apiClient'
 import { parseFiltersFromURL, serializeFiltersForURL } from '@/lib/gridFilters'
 import {
   type SortingState,
@@ -816,6 +816,9 @@ export function DataTableView({
       // to be listed here and is not a catalog format at all.)
       if (resolveControl({ format: property.format })?.gridColumn === false) continue
 
+      // multi-reference columns are not shown in the grid.
+      // TMP SHOW if (property.format === 'multi-reference') continue
+
       const variant = getFilterVariant(property)
       // Numeric columns are right-aligned (cells via text-right below, header via
       // justify-end + a text-right title) so the heading lines up with the figures.
@@ -896,7 +899,10 @@ export function DataTableView({
             )
           }
 
-          if (property.reference_table && property.reference_table_label_column) {
+          // Same test as the query: only a reference or parent field has a
+          // `_label` column to show. Any other format falls through to the
+          // plain cell below.
+          if (hasLabelColumn(property)) {
             const labelKey = `${key}_label`
             if (AUTO_LABEL) {
               // DB-generated _label column already holds the label string.
