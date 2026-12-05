@@ -1,5 +1,5 @@
 import { useState, useCallback, useId, useMemo } from "react";
-import { Check, ChevronsUpDown, ExternalLink, Loader2, Plus, X } from "lucide-react";
+import { Check, ChevronsUpDown, Loader2, Plus, X } from "lucide-react";
 import { useDebounce } from "@/hooks/use-debounce";
 import { useQuery } from "@tanstack/react-query";
 
@@ -25,7 +25,6 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 export interface APIMultiSelectProps<T> {
   searchUrl?: string;
@@ -58,12 +57,6 @@ export interface APIMultiSelectProps<T> {
   addLabel?: string;
 }
 
-function recordHref(recordUrl: string | undefined, id: string): string | undefined {
-  if (!recordUrl || !id) return undefined;
-  const encoded = encodeURIComponent(id);
-  return recordUrl.includes("${id}") ? interpolate(recordUrl, { id: encoded }) : recordUrl;
-}
-
 export function APIMultiSelect<T>({
   searchUrl,
   idUrl,
@@ -89,8 +82,6 @@ export function APIMultiSelect<T>({
   "aria-labelledby": ariaLabelledBy,
   "aria-describedby": ariaDescribedBy,
   "aria-invalid": ariaInvalid,
-  recordUrl,
-  recordLabel,
   addUrl,
   addLabel,
 }: APIMultiSelectProps<T>) {
@@ -235,7 +226,7 @@ export function APIMultiSelect<T>({
     >
       <div
         className={cn(
-          "group/combobox relative flex min-h-8 w-full flex-wrap items-center gap-1 px-2 py-1",
+          "group/combobox relative flex min-h-9 w-full flex-wrap items-center gap-1.5 px-2 py-1.5",
           inputSurfaceClassName,
           "rounded-2xl border",
           disabled && "opacity-50 cursor-not-allowed",
@@ -246,7 +237,7 @@ export function APIMultiSelect<T>({
           ? (
               <div role="status" aria-label={t("Loading...")} className="flex flex-wrap items-center gap-1">
                 {ids.map((idValue) => (
-                  <Skeleton key={idValue} className="h-5 w-16 rounded-2xl" />
+                  <Skeleton key={idValue} className="h-6 w-20 rounded-2xl" />
                 ))}
               </div>
             )
@@ -254,32 +245,13 @@ export function APIMultiSelect<T>({
               const record = recordFor(idValue);
               const chipLabel = record ? renderItem(record) : idValue;
               const chipText = String(chipLabel);
-              const openHref = recordHref(recordUrl, idValue);
               return (
-                <Badge key={idValue} variant="secondary" className="max-w-full gap-0.5 pr-0.5">
-                  {openHref ? (
-                    <Tooltip>
-                      <TooltipTrigger
-                        render={
-                          <a
-                            href={openHref}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            aria-label={t("Open {field} in a new tab", { field: recordLabel || label })}
-                            className="inline-flex min-w-0 items-center gap-0.5 rounded-sm px-0.5 hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
-                            onPointerDown={(e) => e.stopPropagation()}
-                            onClick={(e) => e.stopPropagation()}
-                          />
-                        }
-                      >
-                        <span className="min-w-0 truncate">{chipLabel}</span>
-                        <ExternalLink aria-hidden="true" />
-                      </TooltipTrigger>
-                      <TooltipContent>{t("Open {field} in a new tab", { field: recordLabel || label })}</TooltipContent>
-                    </Tooltip>
-                  ) : (
-                    <span className="min-w-0 truncate px-0.5">{chipLabel}</span>
-                  )}
+                <Badge
+                  key={idValue}
+                  variant="outline"
+                  className="h-6 max-w-full gap-1 border-border bg-background px-2 text-sm font-normal"
+                >
+                  <span className="min-w-0 truncate">{chipLabel}</span>
                   {!disabled && (
                     <button
                       type="button"
@@ -331,7 +303,15 @@ export function APIMultiSelect<T>({
           {!disabled && <ChevronsUpDown className="ml-auto shrink-0 text-foreground opacity-50" />}
         </PopoverTrigger>
       </div>
-      <PopoverContent className={cn("p-0 w-[var(--anchor-width)]", className)}>
+      {/* The trigger is the leftover chevron beside the chips, so
+          `w-(--anchor-width)` collapses to a sliver. Keep a fixed list
+          width and flip start/end instead of shrinking or rotating onto
+          the side axis. */}
+      <PopoverContent
+        className={cn("w-72 min-w-72 p-0", className)}
+        align="end"
+        collisionAvoidance={{ fallbackAxisSide: "none" }}
+      >
         <Command shouldFilter={false}>
           <div className="relative border-b w-full">
             <CommandInput

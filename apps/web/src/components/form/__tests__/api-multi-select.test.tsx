@@ -134,15 +134,14 @@ describe('APIMultiSelect', () => {
     expect(document.activeElement).toBe(trigger)
   })
 
-  it('shows an open-in-new-tab link on a chip, outside the trigger', async () => {
+  it('does not put an open-in-new-tab icon on a chip', async () => {
     renderSelect({
       value: ['1'],
       recordUrl: '/admin/users/${id}',
       recordLabel: 'User',
     })
-    const open = await screen.findByRole('link', { name: 'Open User in a new tab' })
-    expect(open).toHaveAttribute('href', '/admin/users/1')
-    expect(screen.getByRole('combobox').contains(open)).toBe(false)
+    expect(await screen.findByRole('button', { name: 'Remove Ada' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Open User in a new tab' })).not.toBeInTheDocument()
   })
 
   it('shows an Add action at the bottom of the list only when addUrl and addLabel are set', async () => {
@@ -152,6 +151,23 @@ describe('APIMultiSelect', () => {
     await user.click(screen.getByRole('combobox'))
     const add = await screen.findByRole('link', { name: 'Add User' })
     expect(add).toHaveAttribute('href', '/admin/users/create')
+  })
+
+  it('keeps a fixed-width list when the chevron trigger has shrunk beside chips', async () => {
+    const user = userEvent.setup()
+    renderSelect({ value: ['1', '2', '3'] })
+    await screen.findByRole('button', { name: 'Remove Ada' })
+    const trigger = screen.getByRole('combobox')
+    await user.click(trigger)
+    await waitFor(() => {
+      const listId = trigger.getAttribute('aria-controls')
+      expect(listId).toBeTruthy()
+      const list = document.getElementById(listId!)
+      expect(list).not.toBeNull()
+      const popup = list!.closest('[data-slot="popover-content"]')
+      expect(popup).not.toBeNull()
+      expect(popup!.getBoundingClientRect().width).toBeGreaterThanOrEqual(250)
+    })
   })
 
   it('points aria-controls at an element that actually exists', async () => {
