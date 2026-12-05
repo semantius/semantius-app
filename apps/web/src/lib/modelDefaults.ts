@@ -35,7 +35,7 @@
  * ## The current user
  *
  * `CURRENT_USER` or `$user_id`, in any case, as the default of a reference or
- * parent field whose `reference_table` is `users`, means the id of whoever
+ * parent field whose `reference_table` is `users` (or `users:<filter>`), means the id of whoever
  * creates the record, the way `CURRENT_DATE` on a date field means today. The
  * backend decides that in one place, `dd_is_current_user_default`, and makes
  * the column default `rbac.user_id_or_null()`; `isCurrentUserDefault` below is
@@ -71,6 +71,7 @@
  * any other: `'now'` on a text field is the text "now".
  */
 import { formatType, isFormatName } from '@/lib/formats'
+import { parseReferenceTable } from '@/lib/referenceTable'
 import { signedInUserId } from '@/lib/ruleContext'
 
 /** What a default's meaning depends on besides its text, read off the field's property schema. */
@@ -140,7 +141,7 @@ const CURRENT_USER_TOKENS = new Set(['current_user', '$user_id'])
 function isCurrentUserDefault(text: string, field: DefaultField): boolean {
   return (
     (field.format === 'reference' || field.format === 'parent')
-    && field.reference_table === 'users'
+    && parseReferenceTable(field.reference_table)?.table === 'users'
     && CURRENT_USER_TOKENS.has(text.toLowerCase())
   )
 }

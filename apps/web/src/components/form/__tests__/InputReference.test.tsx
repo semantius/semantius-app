@@ -6,6 +6,7 @@ import { AppHarness, bootApp } from '@/test/appHarness'
 import { PREFIX, TABLE_PREFIX, db } from '@/test/moduleFixture'
 import { testToken } from '@/test/session'
 import { callRpc } from '@/lib/apiClient'
+import { parseReferenceTable, referenceSearchFilterQuery } from '@/lib/referenceTable'
 import { canEditEntity } from '@/lib/permissions'
 import type { EntityMetadata, JsonSchemaProperty } from '@/types/metadata'
 import { SchemaForm } from '../SchemaForm'
@@ -39,10 +40,13 @@ import { FormHarness } from './harness'
  * plain text like "Probe".
  */
 async function pickableRow(property: JsonSchemaProperty): Promise<{ key: unknown; label: string }> {
-  const table = String(property.reference_table)
+  const parsed = parseReferenceTable(property.reference_table)
+  const table = parsed?.table ?? String(property.reference_table)
   const idCol = String(property.reference_table_id_column)
   const labelCol = String(property.reference_table_label_column)
-  const res = await db(`/${table}?select=${idCol},${labelCol}&limit=21&offset=0&order=${idCol}.desc`)
+  const filterQuery = referenceSearchFilterQuery(parsed?.filter)
+  const filterParam = filterQuery ? `&${filterQuery}` : ''
+  const res = await db(`/${table}?select=${idCol},${labelCol}&limit=21&offset=0&order=${idCol}.desc${filterParam}`)
   expect(res.ok).toBe(true)
   const rows = (await res.json()) as Record<string, unknown>[]
   const labels = rows.map((row) => String(row[labelCol] ?? ''))
@@ -279,5 +283,105 @@ describe('InputReference — a target entity the user may not see', () => {
 
     await waitFor(() => expect(trigger).toHaveTextContent(new RegExp(`^${String(stored.module_id)}$`)))
     expect(trigger).toBeDisabled()
+  })
+})
+
+/**
+ * `reference_table` may be `users:is_active_user`: search lists only rows
+ * where that boolean is true; looking up the stored value does not apply the
+ * filter, so a later-disabled user still shows. Northwind employees row 1
+ * carries such a field; using the raw string as a path 404s.
+ */
+describe('InputReference — reference_table table:filter', () => {
+  let fieldName: string
+  let property: JsonSchemaProperty
+  let parsed: NonNullable<ReturnType<typeof parseReferenceTable>>
+
+  const requestUrl = (input: RequestInfo | URL) =>
+    new URL(input instanceof Request ? input.url : String(input), window.location.origin)
+
+  beforeEach(async () => {
+    await bootApp()
+    const metadata = await callRpc<EntityMetadata>('get_schema', { p_table_name: 'employees' }, testToken())
+    const found = Object.entries(metadata.properties ?? {}).find(([, candidate]) => {
+      const next = parseReferenceTable(candidate.reference_table)
+      return next?.table === 'users' && next.filter === 'is_active_user'
+    })
+    if (!found) throw new Error('employees has no reference to users:is_active_user')
+    fieldName = found[0]
+    property = found[1]
+    parsed = parseReferenceTable(property.reference_table)!
+  })
+
+  it('returns one user with is_active_user true', async () => {
+    const active = await db(`/${parsed.table}?${referenceSearchFilterQuery(parsed.filter)}&select=id`)
+    expect(active.ok).toBe(true)
+    expect(await active.json()).toHaveLength(1)
+  })
+
+  it('looks up the stored label without the filter, and searches with it', async () => {
+    const idCol = String(property.reference_table_id_column)
+    const labelCol = String(property.reference_table_label_column)
+    const allRes = await db(`/${parsed.table}?select=${idCol},${labelCol}`)
+    expect(allRes.ok).toBe(true)
+    const all = (await allRes.json()) as Record<string, unknown>[]
+    const activeRes = await db(`/${parsed.table}?${referenceSearchFilterQuery(parsed.filter)}&select=${idCol}`)
+    expect(activeRes.ok).toBe(true)
+    const activeIds = new Set((await activeRes.json() as Record<string, unknown>[]).map((row) => String(row[idCol])))
+    // Prefer a row the search list would hide, so the unfiltered lookup is load-bearing.
+    const stored = all.find((row) => !activeIds.has(String(row[idCol]))) ?? all[0]
+    if (!stored) throw new Error('users has no row to look up')
+    const storedId = stored[idCol]
+    const storedLabel = String(stored[labelCol])
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    const usersRequests = () =>
+      fetchSpy.mock.calls
+        .map(([input]) => requestUrl(input))
+        .filter((url) => url.pathname.endsWith('/users'))
+    const schemaTable = (table: string) =>
+      fetchSpy.mock.calls.some(([input, init]) => {
+        if (!requestUrl(input).pathname.endsWith('/rpc/get_schema')) return false
+        try {
+          return (JSON.parse(String(init?.body)) as { p_table_name?: unknown }).p_table_name === table
+        } catch {
+          return false
+        }
+      })
+
+    try {
+      const user = userEvent.setup()
+      render(
+        <AppHarness>
+          <FormHarness defaultValues={{ [fieldName]: storedId }} properties={{ [fieldName]: property }} formMode="edit">
+            <InputReference
+              name={fieldName}
+              label={String(property.title ?? fieldName)}
+              inputMode="default"
+              schema={property}
+            />
+          </FormHarness>
+        </AppHarness>,
+      )
+
+      const trigger = await screen.findByRole('combobox', { name: new RegExp(`^${String(property.title ?? fieldName)}`) })
+      await waitFor(() => expect(trigger).toHaveTextContent(storedLabel))
+
+      const lookup = usersRequests().find((url) => url.searchParams.get(idCol)?.startsWith('eq.'))
+      expect(lookup).toBeTruthy()
+      expect(lookup!.searchParams.has('is_active_user')).toBe(false)
+      expect(lookup!.pathname.endsWith('/users:is_active_user')).toBe(false)
+      expect(schemaTable('users')).toBe(true)
+      expect(schemaTable('users:is_active_user')).toBe(false)
+
+      await user.click(trigger)
+      await waitFor(() => {
+        const search = usersRequests().find((url) => url.searchParams.has('limit'))
+        expect(search?.searchParams.get('is_active_user')).toBe('eq.true')
+      })
+      expect(await screen.findAllByRole('option')).toHaveLength(1)
+    } finally {
+      fetchSpy.mockRestore()
+    }
   })
 })
