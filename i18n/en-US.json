@@ -324,6 +324,7 @@
     "Remove filter": "Remove filter",
     "Remove from favorites": "Remove from favorites",
     "Remove the file": "Remove the file",
+    "Remove {label}": "Remove {label}",
     "Remove {label} from favorites": "Remove {label} from favorites",
     "Replace the placeholder values with your actual OAuth provider settings": "Replace the placeholder values with your actual OAuth provider settings",
     "Required": "Required",

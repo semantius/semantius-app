@@ -75,8 +75,16 @@ export interface JsonSchemaProperty {
   selectable?: boolean
   // Foreign key reference fields (Sem Schema extension)
   reference_table?: string
+  /**
+   * Target table of a `multi-reference` field, optionally with a search
+   * filter (`entities:is_attachable`). `reference_table` on that format is
+   * the junction, not the picker target.
+   */
+  reference_table_name?: string
   reference_table_id_column?: string
   reference_table_label_column?: string
+  reference_table_plural_label?: string
+  reference_table_singular_label?: string
   reference_delete_mode?: string
   // Display width hint
   width?: 's' | 'm' | 'w' | 'default' | string

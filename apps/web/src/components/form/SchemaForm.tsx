@@ -5,6 +5,7 @@ import { assertSupportedFormats, resolveControl } from './resolveControl'
 import { generateDefaultValue, isSyntheticLabelField } from './formDefaults'
 import { isAttachableWriteGuardField } from './attachables'
 import { isEmptyFileMeta, isPersistedFileMeta, parseFileMeta } from '@/lib/fileMeta'
+import { applyMultiReferenceWrites } from '@/lib/multiReferenceWrite'
 import { isFilterColumn } from '@/lib/filterColumns'
 import { withRuleContext, type RecordContext } from '@/lib/ruleContext'
 import { modelDefault } from '@/lib/modelDefaults'
@@ -964,6 +965,11 @@ export function SchemaForm({ schema, initialValue, onSubmit, formMode = 'edit', 
       for (const key of persistedFileFields) {
         delete cleanedValue[key]
       }
+
+      // The stored multi-reference list is read-only. Changes go in
+      // `{field}_set` as the full replacement, and only when the list
+      // differs from what the form started with.
+      applyMultiReferenceWrites(cleanedValue, properties, defaultValue)
 
       // Only call onSubmit when validation passes (with cleaned data). Await
       // it so onAfterSubmit runs after the save, not before the mutation lands.

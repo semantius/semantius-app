@@ -60,6 +60,8 @@ import { NamedIcon } from '@/components/ui-ext/named-icon'
 import { EnumBadge } from '@/components/ui-ext/enum-value'
 import { ColorSwatch } from '@/components/ui-ext/color-picker'
 import { PolymorphLabelText } from '@/components/form/PolymorphLabelText'
+import { MultiReferenceLabels } from '@/components/form/MultiReferenceLabels'
+import { parseReferenceTable, referenceLookupUrl } from '@/lib/referenceTable'
 import {
   MoreHorizontal,
   Pencil,
@@ -898,6 +900,24 @@ export function DataTableView({
             return (
               <PolymorphLabelText
                 value={value}
+                className={truncateClasses}
+                style={truncateStyle}
+                showTitle={showTitle}
+              />
+            )
+          }
+
+          if (property.format === 'multi-reference') {
+            const parsed = parseReferenceTable(property.reference_table_name)
+            const idCol = property.reference_table_id_column
+            const labelCol = property.reference_table_label_column
+            const idUrl = parsed?.table && idCol ? referenceLookupUrl(parsed.table, idCol) : undefined
+            return (
+              <MultiReferenceLabels
+                value={value}
+                idUrl={idUrl}
+                getRecordId={idCol ? `\${${idCol}}` : ((row) => String(row))}
+                renderItem={labelCol ? `\${${labelCol}}` : ((row) => String(row))}
                 className={truncateClasses}
                 style={truncateStyle}
                 showTitle={showTitle}

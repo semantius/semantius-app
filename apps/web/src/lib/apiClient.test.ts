@@ -273,6 +273,7 @@ describe('apiClient', () => {
             items: { type: 'string' },
             format: 'multi-reference',
             reference_table: 'entity_attachables:attachable',
+            reference_table_name: 'entities:is_attachable',
             reference_table_id_column: 'table_name',
             reference_table_label_column: 'singular_label',
           },
