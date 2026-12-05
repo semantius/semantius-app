@@ -309,7 +309,7 @@ describe('InputReference — reference_table table:filter', () => {
     })
     if (!found) throw new Error('employees has no reference to users:is_active_user')
     fieldName = found[0]
-    property = found[1] as Record<string, unknown>
+    property = found[1] as unknown as Record<string, unknown>
     parsed = parseReferenceTable(property.reference_table)!
   })
 
