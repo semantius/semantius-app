@@ -85,8 +85,8 @@ export function InputMultiReference({
   let recordFetcher: ((id: string) => Promise<string>) | undefined
   if (targetHidden && !searchUrl && !idUrl) {
     recordFetcher = async (id) => id
-    getRecordId = (id: string) => id
-    renderItem = (id: string) => id
+    getRecordId = (option: unknown) => String(option)
+    renderItem = (option: unknown) => String(option)
   }
 
   // The field itself is an array; the type of each key lives on `items`.

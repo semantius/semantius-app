@@ -36,11 +36,14 @@ export function sameKeyList(a: unknown, b: unknown): boolean {
  */
 export function applyMultiReferenceWrites(
   cleanedValue: Record<string, unknown>,
-  properties: Record<string, { format?: unknown }>,
+  properties: Record<string, unknown>,
   initial: Record<string, unknown>,
 ): void {
   for (const [key, propSchema] of Object.entries(properties)) {
-    if (propSchema?.format !== 'multi-reference') continue
+    const format = propSchema && typeof propSchema === 'object' && 'format' in propSchema
+      ? (propSchema as { format?: unknown }).format
+      : undefined
+    if (format !== 'multi-reference') continue
     if (!Object.prototype.hasOwnProperty.call(cleanedValue, key)) continue
     const next = cleanedValue[key]
     delete cleanedValue[key]
