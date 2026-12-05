@@ -2,6 +2,9 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { screen } from '@testing-library/react'
 import { DataFormPage } from './DataFormPage'
 import { bootApp, renderInApp } from '@/test/appHarness'
+import { testToken } from '@/test/session'
+import { db } from '@/test/moduleFixture'
+import { callRpc } from '@/lib/apiClient'
 import type { Attachable, EntityMetadata } from '@/types/metadata'
 
 const CUSTOMER_ATTACHABLES: Attachable[] = [
@@ -81,5 +84,26 @@ describe('DataFormPage attachables', () => {
     renderInApp(<DataFormPage schema={schema()} formMode="edit" />)
     await screen.findByRole('button', { name: 'Submit' })
     expect(screen.queryByRole('complementary', { name: 'Attachables' })).toBeNull()
+  })
+})
+
+describe('DataFormPage multi-reference', () => {
+  beforeEach(async () => {
+    await bootApp()
+  })
+
+  it('loads junction keys on an existing record, which a default GET omits', async () => {
+    const roles = await callRpc<EntityMetadata>('get_schema', { p_table_name: 'roles' }, testToken())
+    const idColumn = roles.table?.id_column
+    if (!idColumn) throw new Error('roles has no id column')
+    const res = await db(`/roles?select=${idColumn},permission_names`)
+    expect(res.ok).toBe(true)
+    const rows = (await res.json()) as Array<Record<string, unknown>>
+    const row = rows.find((candidate) => Array.isArray(candidate.permission_names) && candidate.permission_names.length > 0)
+    if (!row) throw new Error('no role with permission_names to load')
+    const stored = String((row.permission_names as unknown[])[0])
+
+    renderInApp(<DataFormPage schema={roles} recordId={String(row[idColumn])} formMode="edit" />)
+    expect(await screen.findByRole('button', { name: `Remove ${stored}` })).toBeInTheDocument()
   })
 })

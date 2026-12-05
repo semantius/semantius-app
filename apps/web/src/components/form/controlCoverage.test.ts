@@ -43,6 +43,13 @@ describe('format coverage', () => {
     }
   })
 
+  it('gives multi-reference a picker, a grid column, and not the JSON editor', () => {
+    expect(controls['multi-reference'].gridColumn).toBe(true)
+    expect(controls['multi-reference'].width).toBe('m')
+    expect(controls['multi-reference'].emptyValue).toBeUndefined()
+    expect(controls['multi-reference'].control).not.toBe(controls.json.control)
+  })
+
   it('gives the file format a grid column and a picker, not the JSON editor', () => {
     // Empty is `{}` and a persisted value is a short file_name, so the cell
     // is useful. The JSON family stays out of the grid; this one does not.

@@ -313,10 +313,12 @@ describe('InputReference — reference_table table:filter', () => {
     parsed = parseReferenceTable(property.reference_table)!
   })
 
-  it('returns one user with is_active_user true', async () => {
-    const active = await db(`/${parsed.table}?${referenceSearchFilterQuery(parsed.filter)}&select=id`)
+  it('lists users matching is_active_user true', async () => {
+    const active = await db(`/${parsed.table}?${referenceSearchFilterQuery(parsed.filter)}&select=id,is_active_user`)
     expect(active.ok).toBe(true)
-    expect(await active.json()).toHaveLength(1)
+    const activeRows = (await active.json()) as { is_active_user?: boolean }[]
+    expect(activeRows.length).toBeGreaterThan(0)
+    expect(activeRows.every((row) => row.is_active_user === true)).toBe(true)
   })
 
   it('looks up the stored label without the filter, and searches with it', async () => {
@@ -379,7 +381,7 @@ describe('InputReference — reference_table table:filter', () => {
         const search = usersRequests().find((url) => url.searchParams.has('limit'))
         expect(search?.searchParams.get('is_active_user')).toBe('eq.true')
       })
-      expect(await screen.findAllByRole('option')).toHaveLength(1)
+      expect(await screen.findAllByRole('option')).toHaveLength(activeIds.size)
     } finally {
       fetchSpy.mockRestore()
     }

@@ -48,6 +48,7 @@ import { InputRegex } from './InputRegex'
 import { InputEnum } from './InputEnum'
 import { InputReference } from './InputReference'
 import { InputReferencePolymorph } from './InputReferencePolymorph'
+import { InputMultiReference } from './InputMultiReference'
 import { InputIcon } from './InputIcon'
 import { InputColor } from './InputColor'
 import type { FormControlProps } from './types'
@@ -120,8 +121,9 @@ export const controls: Record<FormatName, FormatEntry> = {
   reference: text(InputReference),
   parent: text(InputReference),
   'reference-polymorph': text(InputReferencePolymorph),
-  // An array of keys, edited as JSON until it has a picker of its own.
-  'multi-reference': jsonEditor,
+  // An array of keys. The stored list is read-only; SchemaForm posts changes
+  // as `{field}_set`. Shown in the grid as the referenced labels.
+  'multi-reference': text(InputMultiReference),
   enum: text(InputEnum),
 
   // Catalog extras: color is an HTML color string with a dropdown picker,
@@ -187,4 +189,3 @@ export const controls: Record<FormatName, FormatEntry> = {
   // filter definition. There is no column; get_schema ships it disabled.
   filter: compact(InputBoolean),
 }
-controls['multi-reference'] = { ...jsonEditor, gridColumn: true } // TMP: shows multi-reference in the grid; delete this line to hide it again

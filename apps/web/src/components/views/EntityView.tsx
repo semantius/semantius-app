@@ -19,6 +19,7 @@ import { Plus } from 'lucide-react'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { DataFormPage } from '@/components/data-table-view/DataFormPage'
 import { useT } from '@/i18n'
+import { childRelationsForForm } from '@/lib/childRelations'
 import { parseReferenceTable } from '@/lib/referenceTable'
 
 type RecordType = Record<string, unknown>
@@ -141,7 +142,7 @@ function StandaloneFormView({
     }
   }
 
-  const children: ChildRelation[] = metadata.children || []
+  const children: ChildRelation[] = childRelationsForForm(metadata)
   // The related-record buttons sit right of the title, unless there are more
   // than two (they crowd it) or the content area is wider than 1350px (the form
   // is capped at 1250px, so right-aligned buttons drift away from it). Then they
@@ -242,7 +243,7 @@ export function EntityView({ moduleId: _moduleId, table_name: _table_name, recor
   const view_name = `/${module_name}/${table_name}`
   const escapedViewName = view_name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-  const children: ChildRelation[] = metadata.children || []
+  const children: ChildRelation[] = childRelationsForForm(metadata)
   // 'auto' resolves to 'page' when the entity has child relations or attachables —
   // a record with either is a hub the user works from, and the standalone page
   // gives it a stable URL to come back to. With neither it is an overlay sidebar
