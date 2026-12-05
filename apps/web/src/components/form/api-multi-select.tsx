@@ -228,7 +228,7 @@ export function APIMultiSelect<T>({
         className={cn(
           "group/combobox relative flex min-h-8 w-full flex-wrap items-center gap-1 px-2.5 py-0.5",
           inputSurfaceClassName,
-          "rounded-2xl border border-transparent",
+          "rounded-2xl border",
           disabled && "opacity-50 cursor-not-allowed",
         )}
         style={{ width }}
@@ -249,7 +249,7 @@ export function APIMultiSelect<T>({
                 <Badge
                   key={idValue}
                   variant="outline"
-                  className="h-5 max-w-full gap-0.5 border-border px-1.5 text-sm font-normal"
+                  className="h-5 max-w-full gap-0.5 border-border bg-background px-1.5 text-sm font-normal"
                 >
                   <span className="min-w-0 truncate">{chipLabel}</span>
                   {!disabled && (
