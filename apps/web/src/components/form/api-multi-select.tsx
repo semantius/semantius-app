@@ -226,7 +226,7 @@ export function APIMultiSelect<T>({
     >
       <div
         className={cn(
-          "group/combobox relative flex min-h-8 w-full flex-wrap items-center gap-1 px-2.5",
+          "group/combobox relative flex min-h-8 w-full flex-wrap items-center gap-1 px-2.5 py-0.5",
           inputSurfaceClassName,
           "rounded-2xl border",
           disabled && "opacity-50 cursor-not-allowed",
@@ -237,7 +237,7 @@ export function APIMultiSelect<T>({
           ? (
               <div role="status" aria-label={t("Loading...")} className="flex flex-wrap items-center gap-1">
                 {ids.map((idValue) => (
-                  <Skeleton key={idValue} className="h-6 w-16 rounded-2xl" />
+                  <Skeleton key={idValue} className="h-5.5 w-16 rounded-2xl" />
                 ))}
               </div>
             )
@@ -249,7 +249,7 @@ export function APIMultiSelect<T>({
                 <Badge
                   key={idValue}
                   variant="outline"
-                  className="h-6 max-w-full gap-0.5 border-border bg-background px-1.5 text-sm font-normal"
+                  className="h-5.5 max-w-full gap-0.5 border-border bg-background px-1.5 text-sm font-normal"
                 >
                   <span className="min-w-0 truncate">{chipLabel}</span>
                   {!disabled && (
@@ -290,7 +290,7 @@ export function APIMultiSelect<T>({
               }}
               data-field-surface=""
               className={cn(
-                "h-6 min-w-8 flex-1 cursor-pointer justify-between border-0 bg-transparent px-1 font-normal shadow-none hover:bg-transparent aria-expanded:bg-transparent dark:hover:bg-transparent",
+                "h-5.5 min-w-8 flex-1 cursor-pointer justify-between border-0 bg-transparent px-1 font-normal shadow-none hover:bg-transparent aria-expanded:bg-transparent dark:hover:bg-transparent",
                 disabled && "cursor-not-allowed",
               )}
               disabled={disabled}
