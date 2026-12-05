@@ -8,6 +8,7 @@ import { testToken } from '@/test/session'
 import { disableCollector } from '@/i18n/missing'
 import { callRpc } from '@/lib/apiClient'
 import type { EntityMetadata } from '@/types/metadata'
+import { childRelationsForForm } from '@/lib/childRelations'
 import { EntityView } from './EntityView'
 
 /**
@@ -164,7 +165,11 @@ describe('EntityView — edit_mode', () => {
 
     await waitFor(() => expect(router.history.location.pathname).toMatch(/^\/admin\/roles\/[^/]+\/view$/))
     // The page, not an overlay: the record's child buttons are on it and no dialog opened.
-    await screen.findByRole('button', { name: `${roles.children![0].plural_label_parent || roles.children![0].plural_label}...` })
+    // Permissions is a multi-reference field, so that junction's child button is omitted.
+    const shown = childRelationsForForm(roles)
+    expect(shown.length).toBeGreaterThan(0)
+    await screen.findByRole('button', { name: `${shown[0].plural_label_parent || shown[0].plural_label}...` })
+    expect(screen.queryByRole('button', { name: 'Permissions...' })).not.toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
@@ -217,8 +222,9 @@ describe('EntityView — the standalone create page', () => {
 
   it('opens the child for the record it just created, as editing does', async () => {
     const roles = await callRpc<EntityMetadata>('get_schema', { p_table_name: 'roles' }, testToken())
-    const child = roles.children![0]
-    const childButton = `${child.plural_label_parent || child.plural_label}...`
+    const [child] = childRelationsForForm(roles)
+    expect(child).toBeDefined()
+    const childButton = `${child!.plural_label_parent || child!.plural_label}...`
     const roleNameLabel = String(roles.properties?.role_name?.title ?? 'role_name')
 
     const ui = userEvent.setup()
@@ -236,10 +242,27 @@ describe('EntityView — the standalone create page', () => {
       return rows[0]
     })
     await waitFor(() => {
-      expect(router.history.location.pathname).toBe(`/admin/${child.id.split('.')[0]}`)
+      expect(router.history.location.pathname).toBe(`/admin/${child!.id.split('.')[0]}`)
       const search = new URLSearchParams(router.history.location.search)
-      expect(search.get('_pf')).toBe(child.id)
+      expect(search.get('_pf')).toBe(child!.id)
       expect(search.get('_pv')).toBe(String(created.id))
     })
+  })
+})
+
+describe('EntityView — multi-reference child buttons', () => {
+  beforeEach(async () => {
+    await bootApp()
+  })
+
+  it('omits Targets and Attachables on an entity form, and keeps Fields', async () => {
+    const entities = await callRpc<EntityMetadata>('get_schema', { p_table_name: 'entities' }, testToken())
+    renderInApp(
+      <EntityView moduleId="admin" table_name="entities" recordId="customers" metadata={entities} />,
+      { initialEntries: ['/admin/entities/customers/view'], anyPath: true },
+    )
+    expect(await screen.findByRole('button', { name: 'Fields...' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Targets...' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Attachables...' })).not.toBeInTheDocument()
   })
 })
