@@ -8,6 +8,7 @@ import { SchemaForm } from '@/components/form/SchemaForm'
 import { ApiErrorDisplay } from '@/components/ApiErrorDisplay'
 import { Loader2 } from 'lucide-react'
 import { useT } from '@/i18n'
+import { buildPostgRESTSelect } from '@/lib/apiClient'
 import type { EntityMetadata } from '@/types/metadata'
 
 interface DataFormPageProps {
@@ -59,8 +60,14 @@ export function DataFormPage({ schema, recordId, onClose, formMode, formId, onBe
   // render — React then sees a different hook count between renders and throws.
   // Both identifiers can legitimately be missing here, so each hook takes a
   // safe fallback and the query stays disabled until the schema is usable.
+  //
+  // Junction arrays (`permission_names`, `attachables`) are computed columns.
+  // PostgREST omits them from a default GET; the grid already names them via
+  // `buildPostgRESTSelect`. The form has to use the same select or the
+  // multi-reference picker starts empty on an existing record.
+  const selectClause = buildPostgRESTSelect(schema)
   const { data, isLoading, error, refetch } = useTable(tableName ?? '', {
-    query: recordId && idColumn ? `${idColumn}=eq.${recordId}` : undefined,
+    query: recordId && idColumn ? `select=${selectClause}&${idColumn}=eq.${recordId}` : undefined,
     enabled: !!recordId && !!tableName && !!idColumn,
   })
 
