@@ -93,6 +93,10 @@ describe('modelDefault reads the current-user default of a reference to users', 
     expect(modelDefault(declared, { format, reference_table: 'users' }, { userId: USER_ID })).toEqual({ value: USER_ID })
   })
 
+  it('reads the table out of users:is_active_user the same way', () => {
+    expect(modelDefault('CURRENT_USER', { format: 'reference', reference_table: 'users:is_active_user' }, { userId: USER_ID })).toEqual({ value: USER_ID })
+  })
+
   it('is not computed while no user id is known, so the column default applies', () => {
     expect(modelDefault('CURRENT_USER', { format: 'reference', reference_table: 'users' }, { userId: null })).toBeNull()
   })

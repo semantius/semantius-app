@@ -19,6 +19,7 @@ import { Plus } from 'lucide-react'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { DataFormPage } from '@/components/data-table-view/DataFormPage'
 import { useT } from '@/i18n'
+import { parseReferenceTable } from '@/lib/referenceTable'
 
 type RecordType = Record<string, unknown>
 
@@ -266,7 +267,7 @@ export function EntityView({ moduleId: _moduleId, table_name: _table_name, recor
   const pfFieldSchema = pfColumn
     ? (metadata.properties?.[pfColumn] as Record<string, unknown> | undefined)
     : undefined
-  const refTable = pfFieldSchema?.reference_table as string | undefined
+  const refTable = parseReferenceTable(pfFieldSchema?.reference_table)?.table
 
   // Fetch parent entity schema to get label_plural for breadcrumb
   const { data: parentEntitySchema } = useRpc<ParentEntitySchema>('get_schema', {

@@ -1,5 +1,6 @@
 import { useT } from '@/i18n'
 import { isFormatName, isNumericFormat } from '@/lib/formats'
+import { parseReferenceTable, referenceSearchFilterQuery } from '@/lib/referenceTable'
 import { useRpc } from '@/hooks/useRpc'
 import { useCanEditEntity } from '@/hooks/useUserPermissions'
 import type { EntityMetadata } from '@/types/metadata'
@@ -21,7 +22,13 @@ export function InputReference({
 }: FormControlProps) {
   const t = useT()
   const { form, formMode } = useFormContext()
-  const referenceTable = typeof schema?.reference_table === 'string' ? schema.reference_table : undefined
+  // `reference_table` may be `users:is_active_user`: the table, then an
+  // optional boolean column the search list filters by. A stored value is
+  // looked up without that filter, so a user who is later disabled still
+  // shows. The raw string is not a PostgREST path — using it as one 404s.
+  const parsedReference = parseReferenceTable(schema?.reference_table)
+  const referenceTable = parsedReference?.table
+  const referenceFilter = parsedReference?.filter
   // A target entity the user holds neither view nor edit permission on is not
   // in their catalog. `get_schema` still names it in `reference_table`, but
   // leaves out `reference_table_id_column`, `reference_table_label_column` and
@@ -84,15 +91,17 @@ export function InputReference({
 
   // No `|| 'id'` fallback for the key column: a reference without one is a
   // hidden target (above), and `id` is not every entity's key.
-  if (!searchUrl && schema?.reference_table && !targetHidden) {
-    const table = schema.reference_table;
+  if (!searchUrl && schema && referenceTable && !targetHidden) {
+    const table = referenceTable;
     const idCol = schema.reference_table_id_column;
     const labelCol = schema.reference_table_label_column || 'label';
-    searchUrl = `/${table}?select=${idCol},${labelCol}&limit=21&offset=0&order=${idCol}.desc&search_vector=wfts(simple).\${query}`;
+    const filterQuery = referenceSearchFilterQuery(referenceFilter);
+    const filterParam = filterQuery ? `&${filterQuery}` : '';
+    searchUrl = `/${table}?select=${idCol},${labelCol}&limit=21&offset=0&order=${idCol}.desc${filterParam}&search_vector=wfts(simple).\${query}`;
   }
 
-  if (!idUrl && schema?.reference_table && !targetHidden) {
-    const table = schema.reference_table;
+  if (!idUrl && schema && referenceTable && !targetHidden) {
+    const table = referenceTable;
     const idCol = schema.reference_table_id_column;
     idUrl = `/${table}?${idCol}=eq.\${id}`;
   }

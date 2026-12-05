@@ -27,6 +27,7 @@ import {
   type RecordLookup,
 } from '@/vendor/json-logic-js/jsonLogic'
 import { epochSecondsOf, registerDateOperators } from '@/lib/jsonLogicDates'
+import { parseReferenceTable } from '@/lib/referenceTable'
 import { ruleUserHasPermission, withRuleContext, type RecordContext } from '@/lib/ruleContext'
 
 export type { RecordLookup } from '@/vendor/json-logic-js/jsonLogic'
@@ -547,7 +548,7 @@ export function idColumnForEntity(
 ): string {
   if (!properties) return 'id'
   for (const prop of Object.values(properties)) {
-    if (prop?.reference_table === entity && prop.reference_table_id_column) {
+    if (parseReferenceTable(prop?.reference_table)?.table === entity && prop.reference_table_id_column) {
       return prop.reference_table_id_column
     }
   }
