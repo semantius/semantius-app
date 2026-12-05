@@ -294,7 +294,7 @@ describe('InputReference — a target entity the user may not see', () => {
  */
 describe('InputReference — reference_table table:filter', () => {
   let fieldName: string
-  let property: JsonSchemaProperty
+  let property: Record<string, unknown>
   let parsed: NonNullable<ReturnType<typeof parseReferenceTable>>
 
   const requestUrl = (input: RequestInfo | URL) =>
@@ -309,7 +309,7 @@ describe('InputReference — reference_table table:filter', () => {
     })
     if (!found) throw new Error('employees has no reference to users:is_active_user')
     fieldName = found[0]
-    property = found[1]
+    property = found[1] as Record<string, unknown>
     parsed = parseReferenceTable(property.reference_table)!
   })
 

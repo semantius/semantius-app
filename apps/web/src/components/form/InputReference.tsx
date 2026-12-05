@@ -91,7 +91,7 @@ export function InputReference({
 
   // No `|| 'id'` fallback for the key column: a reference without one is a
   // hidden target (above), and `id` is not every entity's key.
-  if (!searchUrl && referenceTable && !targetHidden) {
+  if (!searchUrl && schema && referenceTable && !targetHidden) {
     const table = referenceTable;
     const idCol = schema.reference_table_id_column;
     const labelCol = schema.reference_table_label_column || 'label';
@@ -100,7 +100,7 @@ export function InputReference({
     searchUrl = `/${table}?select=${idCol},${labelCol}&limit=21&offset=0&order=${idCol}.desc${filterParam}&search_vector=wfts(simple).\${query}`;
   }
 
-  if (!idUrl && referenceTable && !targetHidden) {
+  if (!idUrl && schema && referenceTable && !targetHidden) {
     const table = referenceTable;
     const idCol = schema.reference_table_id_column;
     idUrl = `/${table}?${idCol}=eq.\${id}`;
