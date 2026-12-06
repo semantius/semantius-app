@@ -18,7 +18,7 @@ export function attachablesForForm(
 
 /**
  * The record reference the attachable APIs take: `<entity_name>:<id>`.
- * Canonical spelling for an `is_a` / `has_a` family is `dd_record_ref_canonical`.
+ * Canonical spelling for an `is_a` / `has_a` family is `record_ref_canonical`.
  */
 export function recordRef(entityName: string, id: string | number): string {
   return `${entityName}:${id}`
@@ -62,7 +62,7 @@ export function attachableWriteGuardMode(key: string, formMode: FormMode): 'read
 }
 
 /**
- * `dd_record_ref_canonical` answers the canonical ref string, or JSON `null`
+ * `record_ref_canonical` answers the canonical ref string, or JSON `null`
  * for an unknown entity / malformed id.
  */
 export function canonicalRecordRef(data: unknown): string | null {

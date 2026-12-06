@@ -114,14 +114,14 @@ function backendOperators(migrations: Migration[]): { file: string; names: strin
 
 /** The $ variables build_record_logic_trigger puts into the data rules are evaluated against. */
 function backendVariables(migrations: Migration[]): { file: string; names: string[] } | undefined {
-  const fn = lastFunctionBody(migrations, /CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+(?:public\.)?build_record_logic_trigger\s*\(/);
+  const fn = lastFunctionBody(migrations, /CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+(?:public\.|common\.)?build_record_logic_trigger\s*\(/);
   if (!fn) return undefined;
   return { file: fn.file, names: unique([...fn.body.matchAll(/'(\$[A-Za-z_][A-Za-z0-9_]*)'/g)].map((m) => m[1])) };
 }
 
 /** A `CONSTANT text[]` declared inside a backend function. */
 function backendList(migrations: Migration[], functionName: string, constant: string): string[] {
-  const fn = lastFunctionBody(migrations, new RegExp(`CREATE\\s+(?:OR\\s+REPLACE\\s+)?FUNCTION\\s+(?:public\\.)?${functionName}\\s*\\(`));
+  const fn = lastFunctionBody(migrations, new RegExp(`CREATE\\s+(?:OR\\s+REPLACE\\s+)?FUNCTION\\s+(?:public\\.|common\\.)?${functionName}\\s*\\(`));
   const list = fn?.body.match(new RegExp(`${constant}\\s+CONSTANT\\s+text\\[\\]\\s*:=\\s*ARRAY\\[([^\\]]*)\\]`, 'i'));
   return list ? [...list[1].matchAll(/'([^']+)'/g)].map((m) => m[1]) : [];
 }

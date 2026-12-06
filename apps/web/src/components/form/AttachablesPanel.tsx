@@ -31,7 +31,7 @@ export function AttachablesPanel({
     parentEntityName && parentRecordId != null && parentRecordId !== ''
       ? recordRef(parentEntityName, parentRecordId)
       : null
-  const canonicalQuery = useRpc<unknown>('dd_record_ref_canonical', {
+  const canonicalQuery = useRpc<unknown>('record_ref_canonical', {
     params: { p_ref: rawRef ?? '' },
     enabled: !!rawRef,
   })
