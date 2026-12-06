@@ -3,7 +3,7 @@ import { revalidateLogic, useForm } from '@tanstack/react-form'
 import { validateData } from 'sem-schema'
 import { assertSupportedFormats, resolveControl } from './resolveControl'
 import { generateDefaultValue, isSyntheticLabelField } from './formDefaults'
-import { isAttachableWriteGuardField } from './attachables'
+import { attachableWriteGuardMode, isAttachableWriteGuardField } from './attachables'
 import { isEmptyFileMeta, isPersistedFileMeta, parseFileMeta } from '@/lib/fileMeta'
 import { applyMultiReferenceWrites } from '@/lib/multiReferenceWrite'
 import { isFilterColumn } from '@/lib/filterColumns'
@@ -287,8 +287,11 @@ function renderedInputMode(
   // editable by the user.
   if (key === parentField) return 'hidden'
   // The parent link is injected on create (`attached_to`) and must never be
-  // edited; `is_parent` is database-owned. Neither is a field the user fills.
-  if (isAttachableWriteGuardField(key)) return null
+  // edited; `is_parent` is database-owned. Neither is a field the user fills,
+  // but `attached_to` is shown read-only on an existing record. This runs
+  // before the input_type_rule and the view-mode override, so neither can make
+  // it editable.
+  if (isAttachableWriteGuardField(key)) return attachableWriteGuardMode(key, formMode)
   // input_type_rule (JsonLogic) overrides the static schema inputMode when it
   // evaluates to a valid InputMode against current form values. A derived
   // ctype (rollup / computed / computed_label) still maps `default` or
@@ -1170,7 +1173,6 @@ export function SchemaForm({ schema, initialValue, onSubmit, formMode = 'edit', 
             // and avoids a duplicate label field beside the real reference field).
             if (isSyntheticLabelField(propSchema)) return null
             if (isFilterColumn(propSchema)) return null
-            if (isAttachableWriteGuardField(key)) return null
 
             const inputTypeRule = (propSchema as any).input_type_rule
 

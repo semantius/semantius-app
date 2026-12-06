@@ -43,8 +43,8 @@ describe('format coverage', () => {
     }
   })
 
-  it('gives multi-reference a picker, a grid column, and not the JSON editor', () => {
-    expect(controls['multi-reference'].gridColumn).toBe(true)
+  it('gives multi-reference a picker, no grid column, and not the JSON editor', () => {
+    expect(controls['multi-reference'].gridColumn).toBe(false)
     expect(controls['multi-reference'].width).toBe('m')
     expect(controls['multi-reference'].emptyValue).toBeUndefined()
     expect(controls['multi-reference'].control).not.toBe(controls.json.control)

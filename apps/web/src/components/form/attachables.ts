@@ -49,6 +49,19 @@ export function isAttachableWriteGuardField(key: string): boolean {
 }
 
 /**
+ * How the form draws a write-guarded field, or `null` when it does not.
+ *
+ * `attached_to` is shown read-only on an existing record: like a reference, it
+ * links to the parent. A create form leaves it out. The panel injects it
+ * through `createExtras`, so it is not a form value there. `is_parent` is
+ * never drawn. Neither is ever sent (see `isAttachableWriteGuardField`).
+ */
+export function attachableWriteGuardMode(key: string, formMode: FormMode): 'readonly' | null {
+  if (key === 'attached_to' && formMode !== 'create') return 'readonly'
+  return null
+}
+
+/**
  * `dd_record_ref_canonical` answers the canonical ref string, or JSON `null`
  * for an unknown entity / malformed id.
  */

@@ -122,8 +122,8 @@ export const controls: Record<FormatName, FormatEntry> = {
   parent: text(InputReference),
   'reference-polymorph': text(InputReferencePolymorph),
   // An array of keys. The stored list is read-only; SchemaForm posts changes
-  // as `{field}_set`. Shown in the grid as the referenced labels.
-  'multi-reference': text(InputMultiReference),
+  // as `{field}_set`. Not shown in the grid.
+  'multi-reference': { ...text(InputMultiReference), gridColumn: false },
   enum: text(InputEnum),
 
   // Catalog extras: color is an HTML color string with a dropdown picker,

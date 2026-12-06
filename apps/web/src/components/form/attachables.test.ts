@@ -3,6 +3,7 @@ import {
   attachableAttachedToFilter,
   attachableLinksEmbed,
   attachablesForForm,
+  attachableWriteGuardMode,
   canonicalRecordRef,
   isAttachableWriteGuardField,
   recordRef,
@@ -55,6 +56,15 @@ describe('attachable record queries', () => {
     expect(isAttachableWriteGuardField('attached_to')).toBe(true)
     expect(isAttachableWriteGuardField('is_parent')).toBe(true)
     expect(isAttachableWriteGuardField('body')).toBe(false)
+  })
+
+  it('draws attached_to read-only on an existing record, and is_parent never', () => {
+    expect(attachableWriteGuardMode('attached_to', 'edit')).toBe('readonly')
+    expect(attachableWriteGuardMode('attached_to', 'view')).toBe('readonly')
+    expect(attachableWriteGuardMode('attached_to', 'create')).toBeNull()
+    expect(attachableWriteGuardMode('is_parent', 'edit')).toBeNull()
+    expect(attachableWriteGuardMode('is_parent', 'view')).toBeNull()
+    expect(attachableWriteGuardMode('is_parent', 'create')).toBeNull()
   })
 
   it('reads the canonical ref string, and nothing else, from the RPC', () => {
