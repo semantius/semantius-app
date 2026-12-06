@@ -1,6 +1,36 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, beforeAll } from 'vitest'
 import { translate } from '@/i18n'
-import { sidebarSortKey, sortSidebarEntities } from './sidebarEntities'
+import { initConfig } from '@/lib/config'
+import { db } from '@/test/moduleFixture'
+import { sidebarEntitiesQuery, sidebarSortKey, sortSidebarEntities } from './sidebarEntities'
+
+async function entities(query: string): Promise<Record<string, unknown>[]> {
+  const res = await db(`/entities?${query}`)
+  expect(res.status).toBe(200)
+  return res.json()
+}
+
+describe('sidebarEntitiesQuery', () => {
+  beforeAll(async () => {
+    await initConfig()
+  })
+
+  // Against the tenant: the filter is only right if PostgREST reads it the way
+  // the code means it, and a renamed column would answer 400, not an empty list.
+  it('leaves out attachable entities and keeps the rest of their module', async () => {
+    const attachables = await entities('is_attachable=is.true&select=table_name,module_id')
+    // comments, files and tasks; the attachables panel tests rely on them too.
+    expect(attachables.length).toBeGreaterThan(0)
+
+    for (const moduleId of new Set(attachables.map((e) => Number(e.module_id)))) {
+      const listed = (await entities(sidebarEntitiesQuery(moduleId))).map((e) => e.table_name)
+      const inModule = attachables.filter((e) => Number(e.module_id) === moduleId)
+
+      expect(listed.length).toBeGreaterThan(0)
+      for (const { table_name } of inModule) expect(listed).not.toContain(table_name)
+    }
+  })
+})
 
 describe('sidebarSortKey', () => {
   it('ranks by entity_type when name_sort is empty', () => {

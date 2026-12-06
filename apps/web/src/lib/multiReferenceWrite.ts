@@ -1,9 +1,10 @@
 /**
  * A multi-reference value is read-only on the record: it is the list of keys
- * the junction currently holds. Posting that list back under the field name
- * is rejected. Changes go in `{field}_set` as the full replacement list,
- * and only when the list actually changed — the same "untouched is omitted"
- * rule as a persisted file with no new `content`.
+ * the junction currently holds, which `get_schema` names `{field}_get`.
+ * Posting that list back under that name is rejected. Changes go in
+ * `{field}_set` as the full replacement list, and only when the list actually
+ * changed — the same "untouched is omitted" rule as a persisted file with no
+ * new `content`.
  */
 
 function keyList(value: unknown): string[] {
@@ -29,7 +30,7 @@ export function sameKeyList(a: unknown, b: unknown): boolean {
 /**
  * Drop each multi-reference field from the write body and, when its keys
  * differ from the form's starting value, put the replacement list on
- * `{field}_set`.
+ * `{field}_set`: the property's name with its `_get` replaced by `_set`.
  *
  * Fields that never entered `cleanedValue` (disabled, not sent) are left
  * alone. Validation has already seen the arrays under their real names.
@@ -48,7 +49,7 @@ export function applyMultiReferenceWrites(
     const next = cleanedValue[key]
     delete cleanedValue[key]
     if (!sameKeyList(next, initial[key])) {
-      cleanedValue[`${key}_set`] = Array.isArray(next) ? next : []
+      cleanedValue[key.replace(/_get$/, '_set')] = Array.isArray(next) ? next : []
     }
   }
 }

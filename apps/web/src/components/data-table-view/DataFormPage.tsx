@@ -61,7 +61,7 @@ export function DataFormPage({ schema, recordId, onClose, formMode, formId, onBe
   // Both identifiers can legitimately be missing here, so each hook takes a
   // safe fallback and the query stays disabled until the schema is usable.
   //
-  // Junction arrays (`permission_names`, `attachables`) are computed columns.
+  // Junction arrays (`permission_names_get`, `attachables_get`) are computed columns.
   // PostgREST omits them from a default GET; the grid already names them via
   // `buildPostgRESTSelect`. The form has to use the same select or the
   // multi-reference picker starts empty on an existing record.

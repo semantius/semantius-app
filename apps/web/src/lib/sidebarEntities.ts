@@ -1,7 +1,13 @@
 import type { TranslateFn } from '@/i18n'
 
 /**
- * The PostgREST query for a module's sidebar entries (its non-child entities).
+ * The PostgREST query for a module's sidebar entries: its entities that are
+ * neither children nor attachables.
+ *
+ * An attachable (comments, files, tasks) is reached through the record it is
+ * attached to, in that record's attachables panel, so it has no entry of its
+ * own. `not.is.true` rather than `eq.false`, like `is_child`, so a null counts
+ * as "not attachable".
  *
  * Shared by `NavApps`, which renders the list, and the module index route,
  * which redirects to its first entry when analytics is off. Both must send the
@@ -10,7 +16,7 @@ import type { TranslateFn } from '@/i18n'
  * is why both also sort through `sortSidebarEntities`.
  */
 export function sidebarEntitiesQuery(moduleId: number): string {
-  return `module_id=eq.${moduleId}&is_child=not.is.true&select=table_name,plural_label,singular_label,name_sort,entity_type`
+  return `module_id=eq.${moduleId}&is_child=not.is.true&is_attachable=not.is.true&select=table_name,plural_label,singular_label,name_sort,entity_type`
 }
 
 /**
