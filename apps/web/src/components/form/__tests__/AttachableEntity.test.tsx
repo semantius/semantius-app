@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { DataFormPage } from '@/components/data-table-view/DataFormPage'
@@ -12,9 +12,12 @@ import type { EntityMetadata } from '@/types/metadata'
  * The attachable panel against a real parent record: schema-driven tabs, the
  * `_links!inner()` list, empty/grid, add-in-a-modal, and a tab switch.
  *
- * `projects` is the parent every tests tenant has (comments, files, tasks).
- * Northwind `customers` is not on this tenant.
+ * This tenant has no domain parent (no `projects`). `users` is always here;
+ * comments and tasks are registered as its attachables for the test and
+ * removed afterwards so the catalog is not left changed.
  */
+const ATTACHABLE_IDS = ['users.comments', 'users.tasks'] as const
+
 describe('AttachableEntity records', () => {
   let fetchSpy: MockInstance<typeof fetch>
   let parent: EntityMetadata
@@ -22,24 +25,38 @@ describe('AttachableEntity records', () => {
 
   beforeEach(async () => {
     await bootApp()
-    parent = await callRpc<EntityMetadata>('get_schema', { p_table_name: 'projects' }, testToken())
+    await db(`/entity_attachables?id=in.(${ATTACHABLE_IDS.join(',')})`, { method: 'DELETE' })
+    const wired = await db('/entity_attachables', {
+      method: 'POST',
+      body: JSON.stringify([
+        { target: 'users', attachable: 'comments' },
+        { target: 'users', attachable: 'tasks' },
+      ]),
+    })
+    expect(wired.ok, await wired.clone().text()).toBe(true)
+    parent = await callRpc<EntityMetadata>('get_schema', { p_table_name: 'users' }, testToken())
     const idColumn = parent.table?.id_column
     expect(idColumn).toBeTruthy()
-    const rows = (await (await db(`/projects?select=${idColumn}&limit=1`)).json()) as Record<string, unknown>[]
+    const rows = (await (await db(`/users?select=${idColumn}&limit=1`)).json()) as Record<string, unknown>[]
     expect(rows.length).toBeGreaterThan(0)
     recordId = String(rows[0][idColumn as string])
     fetchSpy = vi.spyOn(globalThis, 'fetch')
+  })
+
+  afterEach(async () => {
+    fetchSpy?.mockRestore()
+    await db(`/entity_attachables?id=in.(${ATTACHABLE_IDS.join(',')})`, { method: 'DELETE' })
   })
 
   it('lists linked rows for the parent record and opens add in a modal', async () => {
     expect(parent.attachables?.length).toBeGreaterThan(0)
     const first = parent.attachables![0]
     const ui = userEvent.setup()
-    const moduleSlug = parent.table?.module_slug || 'team-workspace'
+    const moduleSlug = parent.table?.module_slug || 'admin'
 
     renderInApp(
       <DataFormPage schema={parent} recordId={recordId} formMode="edit" />,
-      { initialEntries: [`/${moduleSlug}/projects/${recordId}/view`], anyPath: true },
+      { initialEntries: [`/${moduleSlug}/users/${recordId}/view`], anyPath: true },
     )
 
     await screen.findByRole('tab', { name: first.plural_label })

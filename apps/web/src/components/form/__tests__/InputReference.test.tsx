@@ -289,28 +289,27 @@ describe('InputReference — a target entity the user may not see', () => {
 /**
  * `reference_table` may be `users:is_active`: search lists only rows
  * where that boolean is true; looking up the stored value does not apply the
- * filter, so a later-disabled user still shows. `projects.owner_user_id`
- * carries such a field; using the raw string as a path 404s.
+ * filter, so a later-disabled user still shows. No live table on this tenant
+ * carries such a field (that used to be `projects.owner_user_id`); the
+ * property is the same shape, and the requests still hit `/users`.
  */
 describe('InputReference — reference_table table:filter', () => {
-  let fieldName: string
-  let property: Record<string, unknown>
-  let parsed: NonNullable<ReturnType<typeof parseReferenceTable>>
+  const fieldName = 'owner'
+  const property: Record<string, unknown> = {
+    type: 'integer',
+    format: 'int32',
+    title: 'Owner',
+    reference_table: 'users:is_active',
+    reference_table_id_column: 'id',
+    reference_table_label_column: 'display_name',
+  }
+  const parsed = parseReferenceTable(property.reference_table)!
 
   const requestUrl = (input: RequestInfo | URL) =>
     new URL(input instanceof Request ? input.url : String(input), window.location.origin)
 
   beforeEach(async () => {
     await bootApp()
-    const metadata = await callRpc<EntityMetadata>('get_schema', { p_table_name: 'projects' }, testToken())
-    const found = Object.entries(metadata.properties ?? {}).find(([, candidate]) => {
-      const next = parseReferenceTable(candidate.reference_table)
-      return next?.table === 'users' && Boolean(next.filter)
-    })
-    if (!found) throw new Error('projects has no filtered reference to users')
-    fieldName = found[0]
-    property = found[1] as unknown as Record<string, unknown>
-    parsed = parseReferenceTable(property.reference_table)!
   })
 
   it('lists users matching the reference filter', async () => {
