@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { translate, useT } from '@/i18n'
 import { pageTitle } from '@/lib/pageTitle'
-import { Settings as SettingsIcon, Key } from 'lucide-react'
+import { Key } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
 import { getConfig } from '@/lib/config'
 import {
@@ -34,20 +34,6 @@ function SettingsComponent() {
         <h1 className="text-3xl font-bold tracking-tight">{t('Settings')}</h1>
         <p className="text-muted-foreground">{t('Manage your application settings')}</p>
       </div>
-
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <SettingsIcon className="h-5 w-5" />
-            <CardTitle>{t('Application Settings')}</CardTitle>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <CardDescription>
-            {t('This is a sample protected route for settings. Add your settings configuration here.')}
-          </CardDescription>
-        </CardContent>
-      </Card>
 
       {showApiKeys && <ApiKeysCard />}
 
