@@ -59,6 +59,12 @@ export interface EntityViewCustomization {
    * must set `resource` too.
    */
   fetchRows?: FetchTableRows<RecordType>
+  /**
+   * Field names the grid does not draw. Merged with the parent-filter column
+   * (`?_pf`), which EntityView already hides. Keep the array identity stable —
+   * the grid rebuilds its columns whenever this changes (see views/README.md).
+   */
+  excludeColumns?: string[]
 }
 
 /** Minimal shape of a get_schema response needed for parent breadcrumb */
@@ -232,7 +238,7 @@ function StandaloneFormView({
   )
 }
 
-export function EntityView({ moduleId: _moduleId, table_name: _table_name, recordId: _recordId, metadata, getRowMenuItems, renderDeleteConfirmation, onBeforeSubmit, onAfterSubmit, resource, fetchRows }: EntityViewProps & EntityViewCustomization) {
+export function EntityView({ moduleId: _moduleId, table_name: _table_name, recordId: _recordId, metadata, getRowMenuItems, renderDeleteConfirmation, onBeforeSubmit, onAfterSubmit, resource, fetchRows, excludeColumns: extraExcludeColumns }: EntityViewProps & EntityViewCustomization) {
   const t = useT()
   const navigate = useNavigate()
   const router = useRouter()
@@ -364,10 +370,11 @@ export function EntityView({ moduleId: _moduleId, table_name: _table_name, recor
     [idColumn, effectiveEditMode, view_name],
   )
 
-  const excludeColumns = useMemo(
-    () => (pfColumn ? [pfColumn] : []),
-    [pfColumn],
-  )
+  const excludeColumns = useMemo(() => {
+    const extra = extraExcludeColumns ?? []
+    if (!pfColumn) return extra
+    return extra.includes(pfColumn) ? extra : [pfColumn, ...extra]
+  }, [pfColumn, extraExcludeColumns])
 
   // Standalone mode detection: /module/entity/id/view or /module/entity/new
   const standaloneViewMatch = pathname.match(new RegExp(`^${escapedViewName}/([^/]+)/view$`))
