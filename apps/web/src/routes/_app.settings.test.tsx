@@ -66,3 +66,21 @@ describe('settings page — API Keys card', () => {
     expect(requested('generate_api_key')).toBe(false)
   })
 })
+
+describe('settings page — sample Application Settings card', () => {
+  afterEach(() => {
+    clearSession()
+    clearRuntimeEnv()
+  })
+
+  it('is not on the page', async () => {
+    await bootApp()
+    renderInApp(<SettingsPage />)
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
+    expect(screen.queryByText('Application Settings')).toBeNull()
+    expect(
+      screen.queryByText('This is a sample protected route for settings. Add your settings configuration here.'),
+    ).toBeNull()
+  })
+})

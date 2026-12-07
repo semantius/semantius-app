@@ -287,38 +287,38 @@ describe('InputReference — a target entity the user may not see', () => {
 })
 
 /**
- * `reference_table` may be `users:is_active_user`: search lists only rows
+ * `reference_table` may be `users:is_active`: search lists only rows
  * where that boolean is true; looking up the stored value does not apply the
- * filter, so a later-disabled user still shows. Northwind employees row 1
- * carries such a field; using the raw string as a path 404s.
+ * filter, so a later-disabled user still shows. No live table on this tenant
+ * carries such a field (that used to be `projects.owner_user_id`); the
+ * property is the same shape, and the requests still hit `/users`.
  */
 describe('InputReference — reference_table table:filter', () => {
-  let fieldName: string
-  let property: Record<string, unknown>
-  let parsed: NonNullable<ReturnType<typeof parseReferenceTable>>
+  const fieldName = 'owner'
+  const property: Record<string, unknown> = {
+    type: 'integer',
+    format: 'int32',
+    title: 'Owner',
+    reference_table: 'users:is_active',
+    reference_table_id_column: 'id',
+    reference_table_label_column: 'display_name',
+  }
+  const parsed = parseReferenceTable(property.reference_table)!
 
   const requestUrl = (input: RequestInfo | URL) =>
     new URL(input instanceof Request ? input.url : String(input), window.location.origin)
 
   beforeEach(async () => {
     await bootApp()
-    const metadata = await callRpc<EntityMetadata>('get_schema', { p_table_name: 'employees' }, testToken())
-    const found = Object.entries(metadata.properties ?? {}).find(([, candidate]) => {
-      const next = parseReferenceTable(candidate.reference_table)
-      return next?.table === 'users' && next.filter === 'is_active_user'
-    })
-    if (!found) throw new Error('employees has no reference to users:is_active_user')
-    fieldName = found[0]
-    property = found[1] as unknown as Record<string, unknown>
-    parsed = parseReferenceTable(property.reference_table)!
   })
 
-  it('lists users matching is_active_user true', async () => {
-    const active = await db(`/${parsed.table}?${referenceSearchFilterQuery(parsed.filter)}&select=id,is_active_user`)
+  it('lists users matching the reference filter', async () => {
+    const filter = parsed.filter!
+    const active = await db(`/${parsed.table}?${referenceSearchFilterQuery(filter)}&select=id,${filter}`)
     expect(active.ok).toBe(true)
-    const activeRows = (await active.json()) as { is_active_user?: boolean }[]
+    const activeRows = (await active.json()) as Record<string, unknown>[]
     expect(activeRows.length).toBeGreaterThan(0)
-    expect(activeRows.every((row) => row.is_active_user === true)).toBe(true)
+    expect(activeRows.every((row) => row[filter] === true)).toBe(true)
   })
 
   it('looks up the stored label without the filter, and searches with it', async () => {
@@ -371,15 +371,15 @@ describe('InputReference — reference_table table:filter', () => {
 
       const lookup = usersRequests().find((url) => url.searchParams.get(idCol)?.startsWith('eq.'))
       expect(lookup).toBeTruthy()
-      expect(lookup!.searchParams.has('is_active_user')).toBe(false)
-      expect(lookup!.pathname.endsWith('/users:is_active_user')).toBe(false)
+      expect(lookup!.searchParams.has(parsed.filter!)).toBe(false)
+      expect(lookup!.pathname.endsWith(`/users:${parsed.filter}`)).toBe(false)
       expect(schemaTable('users')).toBe(true)
-      expect(schemaTable('users:is_active_user')).toBe(false)
+      expect(schemaTable(`users:${parsed.filter}`)).toBe(false)
 
       await user.click(trigger)
       await waitFor(() => {
         const search = usersRequests().find((url) => url.searchParams.has('limit'))
-        expect(search?.searchParams.get('is_active_user')).toBe('eq.true')
+        expect(search?.searchParams.get(parsed.filter!)).toBe('eq.true')
       })
       expect(await screen.findAllByRole('option')).toHaveLength(activeIds.size)
     } finally {

@@ -3,6 +3,7 @@ import { renderHook, waitFor } from '@testing-library/react'
 import { useTable } from './useTable'
 import { appWrapper, bootApp, bootAppSignedOut } from '@/test/appHarness'
 import { clearSession } from '@/test/session'
+import { getApiConfig } from '@/lib/apiClient'
 
 /**
  * `useTable` against the real tenant, with the real session.
@@ -152,5 +153,62 @@ describe('useTable', () => {
 
     expect(result.current.error).toBeNull()
     expect(Array.isArray(result.current.data)).toBe(true)
+  })
+
+  it('GETs a custom resource path instead of the table name', async () => {
+    const { result } = renderHook(
+      () => useTable('tasks', { resource: 'rpc/my_tasks', query: 'select=id&limit=1', count: true }),
+      { wrapper: appWrapper },
+    )
+
+    await waitFor(() => expect(result.current.data).toBeDefined())
+
+    expect(result.current.error).toBeNull()
+    expect(Array.isArray(result.current.data)).toBe(true)
+    expect(fetchSpy.mock.calls.some(([input]) => String(input).includes('/rpc/my_tasks'))).toBe(true)
+    expect(
+      fetchSpy.mock.calls.some(([input]) => {
+        const path = new URL(String(input), 'http://local').pathname
+        return path.endsWith('/tasks') && !path.includes('/rpc/')
+      }),
+    ).toBe(false)
+  })
+
+  it('lets fetchRows replace the GET', async () => {
+    let used = false
+    const { result } = renderHook(
+      () =>
+        useTable('modules', {
+          query: 'select=id,module_slug&limit=1',
+          fetchRows: async ({ headers }) => {
+            used = true
+            const { baseUrl } = getApiConfig()
+            const response = await fetch(`${baseUrl}/user_bookmarks?select=id,title&limit=1`, { headers })
+            expect(response.ok).toBe(true)
+            return { data: (await response.json()) as Record<string, unknown>[] }
+          },
+        }),
+      { wrapper: appWrapper },
+    )
+
+    await waitFor(() => expect(result.current.data).toBeDefined())
+
+    expect(used).toBe(true)
+    expect(result.current.error).toBeNull()
+    for (const row of result.current.data!) {
+      expect(row).not.toHaveProperty('module_slug')
+      expect(Object.keys(row).sort()).toEqual(['id', 'title'])
+    }
+  })
+
+  it('refuses a resource path that could escape the base url', async () => {
+    const { result } = renderHook(() => useTable('modules', { resource: '../etc/passwd' }), {
+      wrapper: appWrapper,
+    })
+
+    await waitFor(() => expect(result.current.error).not.toBeNull())
+
+    expect(result.current.error!.message).toContain('Invalid resource path')
+    expect(fetchSpy.mock.calls.some(([input]) => String(input).includes('passwd'))).toBe(false)
   })
 })

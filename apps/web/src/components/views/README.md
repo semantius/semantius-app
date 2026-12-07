@@ -99,6 +99,9 @@ delete flow to `DataTableView`; the form to `DataFormPage` → `SchemaForm`.
 | `renderDeleteConfirmation` | `(props: DeleteConfirmationProps) => ReactNode` | `DataTableView`; replaces the delete confirmation dialog, while the grid keeps the mutation, refetch and toast | the generic `ConfirmDeleteDialog` |
 | `onBeforeSubmit` | `(submitter: Element \| null) => void` | `SchemaForm`, through `DataFormPage`, in the Sheet, the Dialog and the standalone page; runs on submit **before validation**, after EntityView's own child-button handling | nothing runs |
 | `onAfterSubmit` | `() => void` | `SchemaForm`, through `DataFormPage`, after a valid submit's `onSubmit` has settled without throwing | nothing runs |
+| `resource` | `string` | `DataTableView` → `useTable`; path under the API base the grid GETs instead of the table name (`rpc/my_tasks`) | GET `/{table}` |
+| `fetchRows` | `FetchTableRows` | `DataTableView` → `useTable`; replaces the GET. The cache key follows `resource` (or the table name) | the default GET |
+| `excludeColumns` | `string[]` | `DataTableView`; field names the grid does not draw, merged with the parent-filter column EntityView already hides | only the parent-filter column, when `?_pf` is set |
 
 **`renderDeleteConfirmation`** receives `DeleteConfirmationProps` (exported from
 `DataTableView.tsx`): the row's `record`, its `displayName` (`''` when the row has
@@ -142,6 +145,9 @@ the `getRowMenuItems` example: a "Manage API keys" row-menu entry for agent user
 `admin/Entities.tsx` and `admin/Fields.tsx` are the `onAfterSubmit` example: saving
 either table drops every cached `get_schema` so a field added on Fields appears on
 the entity form without a reload.
+`admin/Tasks.tsx` is the `resource` and `excludeColumns` example: the grid reads
+`/rpc/my_tasks` instead of `GET /tasks`, so /admin/tasks is the signed-in user's
+inbox, and Assigned User is omitted because every row is already theirs.
 
 Rules:
 
@@ -154,11 +160,13 @@ Rules:
    re-render a component when the language changes.
 5. It must lint clean: plain text between JSX tags goes through `t()` or `<Trans>`.
 6. **Keep a callback the grid's columns depend on stable** — `getRowMenuItems`
-   today — with `useCallback` or a module-scope function. The grid builds its
-   columns in a memo, every cell is rendered from a column function, and a new
-   identity remounts every cell: keyboard focus on a row's "..." button is lost,
-   and a closing dialog has nothing to return focus to. `EntityView` memoizes its
-   own grid props (`onEdit`, `getRowHref`, `excludeColumns`) for the same reason.
+   today — with `useCallback` or a module-scope function. The same for
+   `excludeColumns`: pass a module-scope array, not a literal in JSX. The grid
+   builds its columns in a memo, every cell is rendered from a column function,
+   and a new identity remounts every cell: keyboard focus on a row's "..."
+   button is lost, and a closing dialog has nothing to return focus to.
+   `EntityView` memoizes its own grid props (`onEdit`, `getRowHref`,
+   `excludeColumns`) for the same reason.
 
 ## Testing
 

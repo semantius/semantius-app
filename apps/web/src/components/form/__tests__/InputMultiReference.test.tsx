@@ -49,7 +49,7 @@ describe('InputMultiReference — labels, search filter, and the submitted keys'
   beforeEach(async () => {
     await bootApp()
     const metadata = await callRpc<EntityMetadata>('get_schema', { p_table_name: 'entities' }, testToken())
-    attachables = metadata.properties?.attachables as JsonSchemaProperty
+    attachables = metadata.properties?.attachables_get as JsonSchemaProperty
     expect(attachables.format).toBe('multi-reference')
     expect(attachables.reference_table_name).toMatch(/^entities:/)
   })
@@ -138,7 +138,7 @@ describe('InputMultiReference — labels, search filter, and the submitted keys'
     render(
       <AppHarness>
         <SchemaForm
-          schema={{ type: 'object', properties: { attachables: attachables as unknown as SchemaObject } }}
+          schema={{ type: 'object', properties: { attachables_get: attachables as unknown as SchemaObject } }}
           formMode="create"
           onSubmit={onSubmit}
         />
@@ -149,7 +149,7 @@ describe('InputMultiReference — labels, search filter, and the submitted keys'
     await user.click(screen.getByRole('button', { name: 'Submit' }))
     await waitFor(() => expect(onSubmit).toHaveBeenCalled())
     const submitted = onSubmit.mock.calls[0][0] as Record<string, unknown>
-    expect(submitted).not.toHaveProperty('attachables')
+    expect(submitted).not.toHaveProperty('attachables_get')
     expect(submitted.attachables_set).toEqual([target.key])
     expect(typeof (submitted.attachables_set as unknown[])[0]).toBe('string')
   })
@@ -161,9 +161,9 @@ describe('InputMultiReference — labels, search filter, and the submitted keys'
     render(
       <AppHarness>
         <SchemaForm
-          schema={{ type: 'object', properties: { attachables: attachables as unknown as SchemaObject } }}
+          schema={{ type: 'object', properties: { attachables_get: attachables as unknown as SchemaObject } }}
           formMode="edit"
-          initialValue={{ attachables: [target.key] }}
+          initialValue={{ attachables_get: [target.key] }}
           onSubmit={onSubmit}
         />
       </AppHarness>,
@@ -172,7 +172,7 @@ describe('InputMultiReference — labels, search filter, and the submitted keys'
     await user.click(screen.getByRole('button', { name: 'Submit' }))
     await waitFor(() => expect(onSubmit).toHaveBeenCalled())
     const submitted = onSubmit.mock.calls[0][0] as Record<string, unknown>
-    expect(submitted).not.toHaveProperty('attachables')
+    expect(submitted).not.toHaveProperty('attachables_get')
     expect(submitted).not.toHaveProperty('attachables_set')
   })
 })
@@ -195,7 +195,7 @@ describe('InputMultiReference — a target entity the user may not see', () => {
   beforeEach(async () => {
     await bootApp()
     const metadata = await callRpc<EntityMetadata>('get_schema', { p_table_name: 'entities' }, testToken())
-    const property = metadata.properties?.attachables as JsonSchemaProperty
+    const property = metadata.properties?.attachables_get as JsonSchemaProperty
     const [picked] = await pickableRows(property, 1)
     stored = [picked.key]
     attachables = { ...(property as unknown as Record<string, unknown>) }
@@ -239,7 +239,7 @@ describe('MultiReferenceLabels', () => {
   beforeEach(async () => {
     await bootApp()
     const metadata = await callRpc<EntityMetadata>('get_schema', { p_table_name: 'entities' }, testToken())
-    attachables = metadata.properties?.attachables as JsonSchemaProperty
+    attachables = metadata.properties?.attachables_get as JsonSchemaProperty
   })
 
   it('shows a skeleton while labels load, then the referenced labels', async () => {

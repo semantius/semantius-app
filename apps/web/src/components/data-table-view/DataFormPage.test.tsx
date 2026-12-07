@@ -96,12 +96,12 @@ describe('DataFormPage multi-reference', () => {
     const roles = await callRpc<EntityMetadata>('get_schema', { p_table_name: 'roles' }, testToken())
     const idColumn = roles.table?.id_column
     if (!idColumn) throw new Error('roles has no id column')
-    const res = await db(`/roles?select=${idColumn},permission_names`)
+    const res = await db(`/roles?select=${idColumn},permission_names_get`)
     expect(res.ok).toBe(true)
     const rows = (await res.json()) as Array<Record<string, unknown>>
-    const row = rows.find((candidate) => Array.isArray(candidate.permission_names) && candidate.permission_names.length > 0)
-    if (!row) throw new Error('no role with permission_names to load')
-    const stored = String((row.permission_names as unknown[])[0])
+    const row = rows.find((candidate) => Array.isArray(candidate.permission_names_get) && candidate.permission_names_get.length > 0)
+    if (!row) throw new Error('no role with permission_names_get to load')
+    const stored = String((row.permission_names_get as unknown[])[0])
 
     renderInApp(<DataFormPage schema={roles} recordId={String(row[idColumn])} formMode="edit" />)
     expect(await screen.findByRole('button', { name: `Remove ${stored}` })).toBeInTheDocument()

@@ -68,15 +68,14 @@ const USER = { name: 'Wei Chen', email: 'admin@test.com', avatar: '' }
  * Open the avatar popover and wait until its item list is final; returns the
  * click helper and the real router.
  *
- * WHY WAIT FOR THE LIST. Two entries above the submenus mount late: `Platform`
- * once `get_userinfo` grants its permission, `Manage Favorites` once the
- * bookmarks query answers (and only if the tenant holds any, so it cannot be
- * waited for by name). Base UI tracks the highlighted item by INDEX, and an
- * entry inserted above the focused one does not move focus, so nothing resyncs
- * that index: the next ArrowDown lands on the item that already has focus, and
+ * WHY WAIT FOR THE LIST. `Platform` mounts late, once `get_userinfo` grants
+ * its permission. Base UI tracks the highlighted item by INDEX, and an entry
+ * inserted above the focused one does not move focus, so nothing resyncs that
+ * index: the next ArrowDown lands on the item that already has focus, and
  * `arrowTo` waits for a move that never comes. That failed the v0.3.0 release
  * gate. No key is pressed before this returns, so every index is built against
- * the list the test navigates.
+ * the list the test navigates. My Tasks and Favorites are always in the list,
+ * so they are not part of this wait.
  */
 async function openMenu() {
   const ui = userEvent.setup()
@@ -158,6 +157,19 @@ describe('NavUser — configuration-driven menu', () => {
 
     expect(screen.getByText('Settings')).toBeInTheDocument()
     expect(screen.queryByText('Hidden')).not.toBeInTheDocument()
+  })
+
+  it('puts My Tasks and Favorites above the configured entries, as in-app links', async () => {
+    await openMenu()
+
+    const myTasks = screen.getByRole('menuitem', { name: 'My Tasks' })
+    const favorites = screen.getByRole('menuitem', { name: 'Favorites' })
+    expect(myTasks).toHaveAttribute('href', '/admin/tasks')
+    expect(favorites).toHaveAttribute('href', '/admin/user_bookmarks')
+
+    const items = screen.getAllByRole('menuitem').map((el) => el.textContent?.trim())
+    expect(items.indexOf('My Tasks')).toBeLessThan(items.indexOf('Favorites'))
+    expect(items.indexOf('Favorites')).toBeLessThan(items.indexOf('Settings'))
   })
 
   it('shows an entry gated on a permission this user does hold', async () => {
