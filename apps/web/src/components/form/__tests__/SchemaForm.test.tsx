@@ -1570,29 +1570,49 @@ describe('rollup drill-down against the tenant schema', () => {
     await bootApp()
   })
 
-  // Northwind suppliers.product_count counts products over products.supplier_id.
-  // That is a `reference` link, and get_schema lists only `parent` links as
-  // children, so the form has no plural for it and loads the products schema:
-  // the path no form-harness test above can take.
+  // A rollup whose link is a `reference` (not a `parent`) is missing from
+  // `children`, so the form has no plural for it and loads the linked table's
+  // schema: the path no form-harness test above can take. `fields` is on every
+  // tenant; the parent schema is assembled here with `children: []` so that
+  // load still happens.
   it('names the link from the linked table plural when children is empty', async () => {
-    const metadata = await callRpc<EntityMetadata>('get_schema', { p_table_name: 'suppliers' }, testToken())
-    expect(metadata.children ?? []).toEqual([])
-    expect(metadata.properties?.product_count?.rollup?.link_field).toBe('products.supplier_id')
-    const idColumn = String(metadata.table?.id_column)
+    const fields = await callRpc<EntityMetadata>('get_schema', { p_table_name: 'fields' }, testToken())
+    const plural = fields.table?.plural_label || 'Fields'
+    const schema = {
+      type: 'object',
+      properties: {
+        id: { type: 'integer', format: 'int32', title: 'Id', ctype: 'id' },
+        field_count: {
+          type: 'integer',
+          format: 'int32',
+          title: 'Field count',
+          ctype: 'rollup',
+          inputMode: 'default',
+          rollup: {
+            function: 'count',
+            link_field: 'fields.table_name',
+            include_hidden_rows: true,
+          },
+        },
+      },
+      table: {
+        table_name: 'entities',
+        module_slug: 'admin',
+        id_column: 'id',
+        label_column: 'id',
+      },
+      children: [],
+    } as SchemaObject
 
     render(
       <AppHarness>
         <TooltipProvider>
-          <SchemaForm
-            schema={metadata as SchemaObject}
-            formMode="edit"
-            initialValue={{ [idColumn]: 9, product_count: 2 }}
-          />
+          <SchemaForm schema={schema} formMode="edit" initialValue={{ id: 9, field_count: 2 }} />
         </TooltipProvider>
       </AppHarness>,
     )
 
-    expect(await screen.findByRole('link', { name: 'Open Products' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: `Open ${plural}` })).toBeInTheDocument()
   })
 })
 

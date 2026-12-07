@@ -9,33 +9,37 @@ import { callRpc } from '@/lib/apiClient'
 import type { EntityMetadata } from '@/types/metadata'
 
 /**
- * The attachable panel against a real customer: schema-driven tabs, the
+ * The attachable panel against a real parent record: schema-driven tabs, the
  * `_links!inner()` list, empty/grid, add-in-a-modal, and a tab switch.
+ *
+ * `projects` is the parent every tests tenant has (comments, files, tasks).
+ * Northwind `customers` is not on this tenant.
  */
 describe('AttachableEntity records', () => {
   let fetchSpy: MockInstance<typeof fetch>
-  let customers: EntityMetadata
+  let parent: EntityMetadata
   let recordId: string
 
   beforeEach(async () => {
     await bootApp()
-    customers = await callRpc<EntityMetadata>('get_schema', { p_table_name: 'customers' }, testToken())
-    const idColumn = customers.table?.id_column
+    parent = await callRpc<EntityMetadata>('get_schema', { p_table_name: 'projects' }, testToken())
+    const idColumn = parent.table?.id_column
     expect(idColumn).toBeTruthy()
-    const rows = (await (await db(`/customers?select=${idColumn}&limit=1`)).json()) as Record<string, unknown>[]
+    const rows = (await (await db(`/projects?select=${idColumn}&limit=1`)).json()) as Record<string, unknown>[]
     expect(rows.length).toBeGreaterThan(0)
     recordId = String(rows[0][idColumn as string])
     fetchSpy = vi.spyOn(globalThis, 'fetch')
   })
 
   it('lists linked rows for the parent record and opens add in a modal', async () => {
-    expect(customers.attachables?.length).toBeGreaterThan(0)
-    const first = customers.attachables![0]
+    expect(parent.attachables?.length).toBeGreaterThan(0)
+    const first = parent.attachables![0]
     const ui = userEvent.setup()
+    const moduleSlug = parent.table?.module_slug || 'team-workspace'
 
     renderInApp(
-      <DataFormPage schema={customers} recordId={recordId} formMode="edit" />,
-      { initialEntries: [`/nwind/customers/${recordId}/view`], anyPath: true },
+      <DataFormPage schema={parent} recordId={recordId} formMode="edit" />,
+      { initialEntries: [`/${moduleSlug}/projects/${recordId}/view`], anyPath: true },
     )
 
     await screen.findByRole('tab', { name: first.plural_label })
@@ -80,7 +84,7 @@ describe('AttachableEntity records', () => {
     await ui.click(screen.getByRole('button', { name: 'Close' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 
-    const second = customers.attachables![1]
+    const second = parent.attachables![1]
     expect(second).toBeTruthy()
     await ui.click(screen.getByRole('tab', { name: second.plural_label }))
     await waitFor(() => {
