@@ -5,7 +5,6 @@ import {
   LogOut,
 } from "lucide-react"
 import { Link, useRouter } from '@tanstack/react-router'
-import { useTable } from '@/hooks/useTable'
 import { useAuth } from '@/hooks/useAuth'
 import { getConfig } from '@/lib/config'
 import { resolveMenuTarget, type UserMenuEntry } from '@/lib/userMenu'
@@ -108,14 +107,6 @@ export function NavUser({
   const menuEntries = getConfig().uiCustomizer.user.menu.filter(
     (entry) => !entry.permission || userPermissions.includes(entry.permission)
   )
-
-  // Show the "Manage Favorites" entry only when the user actually has favorites.
-  // Reuse NavBookmarks' exact query string so react-query serves both from one
-  // cached fetch (query key is ['table', tableName, query, count]).
-  const { data: bookmarks } = useTable('user_bookmarks', {
-    query: 'select=id,title,url&order=row_order.asc',
-  })
-  const hasFavorites = (bookmarks?.length ?? 0) > 0
 
   // Only the in-app case is scripted. A `redirect` or `newtab` entry leaves the
   // SPA, and leaving the SPA is what an anchor is for: the browser handles the
@@ -281,6 +272,36 @@ export function NavUser({
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
+              {/*
+                Inbox and favorites sit above the configured account entries
+                (Settings, Profile, …) with a separator after them. They are
+                app features, not operator configuration: a custom menu still
+                gets them. Real <Link>s so middle-click and "open in new tab"
+                work — the same reason Manage Favorites was a Link.
+              */}
+              <DropdownMenuItem
+                render={
+                  <Link
+                    to="/$moduleId/$table_name"
+                    params={{ moduleId: 'admin', table_name: 'tasks' }}
+                    onClick={() => setOpenMobile(false)}
+                  />
+                }
+              >
+                {t('My Tasks')}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                render={
+                  <Link
+                    to="/$moduleId/$table_name"
+                    params={{ moduleId: 'admin', table_name: 'user_bookmarks' }}
+                    onClick={() => setOpenMobile(false)}
+                  />
+                }
+              >
+                {t('Favorites')}
+              </DropdownMenuItem>
+              {menuEntries.length > 0 && <DropdownMenuSeparator />}
               {menuEntries.map((entry, index) => {
                 // Keyed by position and url rather than by title: a built-in
                 // title is a MessageDescriptor, and a rendered one changes with
@@ -339,18 +360,6 @@ export function NavUser({
                   </DropdownMenuItem>
                 )
               })}
-              {hasFavorites && (
-                <DropdownMenuItem
-                  render={
-                    <Link
-                      to="/$moduleId/$table_name"
-                      params={{ moduleId: 'admin', table_name: 'user_bookmarks' }}
-                    />
-                  }
-                >
-                  {t('Manage Favorites')}
-                </DropdownMenuItem>
-              )}
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuSub>
