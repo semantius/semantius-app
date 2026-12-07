@@ -99,6 +99,8 @@ delete flow to `DataTableView`; the form to `DataFormPage` → `SchemaForm`.
 | `renderDeleteConfirmation` | `(props: DeleteConfirmationProps) => ReactNode` | `DataTableView`; replaces the delete confirmation dialog, while the grid keeps the mutation, refetch and toast | the generic `ConfirmDeleteDialog` |
 | `onBeforeSubmit` | `(submitter: Element \| null) => void` | `SchemaForm`, through `DataFormPage`, in the Sheet, the Dialog and the standalone page; runs on submit **before validation**, after EntityView's own child-button handling | nothing runs |
 | `onAfterSubmit` | `() => void` | `SchemaForm`, through `DataFormPage`, after a valid submit's `onSubmit` has settled without throwing | nothing runs |
+| `resource` | `string` | `DataTableView` → `useTable`; path under the API base the grid GETs instead of the table name (`rpc/my_tasks`) | GET `/{table}` |
+| `fetchRows` | `FetchTableRows` | `DataTableView` → `useTable`; replaces the GET. The cache key follows `resource` (or the table name) | the default GET |
 
 **`renderDeleteConfirmation`** receives `DeleteConfirmationProps` (exported from
 `DataTableView.tsx`): the row's `record`, its `displayName` (`''` when the row has
@@ -142,6 +144,8 @@ the `getRowMenuItems` example: a "Manage API keys" row-menu entry for agent user
 `admin/Entities.tsx` and `admin/Fields.tsx` are the `onAfterSubmit` example: saving
 either table drops every cached `get_schema` so a field added on Fields appears on
 the entity form without a reload.
+`admin/Tasks.tsx` is the `resource` example: the grid reads `/rpc/my_tasks`
+instead of `GET /tasks`, so /admin/tasks is the signed-in user's inbox.
 
 Rules:
 

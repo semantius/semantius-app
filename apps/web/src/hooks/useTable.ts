@@ -3,6 +3,21 @@ import { useAuth } from '@/hooks/useAuth'
 import { appError } from '@/lib/appError'
 import { getApiConfig, createApiHeaders } from '@/lib/apiClient'
 
+/**
+ * Replace `useTable`'s GET. Receives the URL it would have requested (query
+ * string included) and the headers it would have sent, including `Prefer:
+ * count=exact` when `count` is true.
+ *
+ * The cache key follows `resource` (or the table name), so a fetch that reads
+ * a different path must set `resource` too — otherwise it shares the table's
+ * cache entry.
+ */
+export type FetchTableRows<T = Record<string, unknown>> = (args: {
+  url: string
+  headers: Record<string, string>
+  count: boolean
+}) => Promise<{ data: T[]; totalCount?: number }>
+
 interface UseTableOptions<T = Record<string, unknown>> {
   /**
    * PostgREST query parameters (e.g., 'select=*&order=created_at.desc&limit=10')
@@ -20,7 +35,20 @@ interface UseTableOptions<T = Record<string, unknown>> {
    * Whether to include total count in response (uses PostgREST Prefer: count=estimated header)
    */
   count?: boolean
+  /**
+   * Path under the API base to GET instead of `tableName`. Default is the
+   * table name (`tasks`). Use `rpc/my_tasks` for a table-valued function that
+   * returns this entity's rows. Segments are `[A-Za-z0-9_-]+`, joined by `/`.
+   */
+  resource?: string
+  /**
+   * Replace the GET. See `FetchTableRows`. Absent means the default fetch.
+   */
+  fetchRows?: FetchTableRows<T>
 }
+
+/** A table name, or `rpc/my_tasks` — no traversal, no scheme, no query. */
+const RESOURCE_PATH = /^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+$/
 
 export interface UseTableResult<T> {
   data: T[] | undefined
@@ -59,11 +87,12 @@ export function useTable<T = Record<string, unknown>>(
 ): UseTableResult<T> {
   const { token } = useAuth()
 
-  const { query, enabled = true, placeholderData, count = false } = options
+  const { query, enabled = true, placeholderData, count = false, resource, fetchRows } = options
   const { baseUrl: apiBaseUrl } = getApiConfig()
+  const resourcePath = resource ?? tableName
 
   const queryResult = useQuery<{ data: T[], totalCount?: number }, Error>({
-    queryKey: ['table', tableName, query, count],
+    queryKey: ['table', resourcePath, query, count],
     queryFn: async () => {
       // The errors thrown below are what ApiErrorDisplay puts on screen. They
       // travel as a TEMPLATE plus values (`appError`) and are rendered at
@@ -74,20 +103,34 @@ export function useTable<T = Record<string, unknown>>(
         throw appError({ message: 'Authentication token is required' })
       }
 
-      // Validate table name to prevent path traversal attacks
-      if (!/^[a-zA-Z0-9_-]+$/.test(tableName)) {
+      // Validate the path that actually goes on the wire. A custom `resource`
+      // may include slashes (`rpc/my_tasks`); a table name may not, which is
+      // the original traversal guard and stays the message the table-name test
+      // asserts.
+      if (resource !== undefined) {
+        if (!RESOURCE_PATH.test(resource)) {
+          throw appError({
+            message:
+              'Invalid resource path: only alphanumeric characters, underscores, hyphens, and slashes are allowed',
+          })
+        }
+      } else if (!/^[a-zA-Z0-9_-]+$/.test(tableName)) {
         throw appError({ message: 'Invalid table name: only alphanumeric characters, underscores, and hyphens are allowed' })
       }
 
       const url = query
-        ? `${apiBaseUrl}/${tableName}?${query}`
-        : `${apiBaseUrl}/${tableName}`
+        ? `${apiBaseUrl}/${resourcePath}?${query}`
+        : `${apiBaseUrl}/${resourcePath}`
 
       const headers = createApiHeaders(token)
 
       // Add Prefer header to get total count
       if (count) {
         headers['Prefer'] = 'count=exact'
+      }
+
+      if (fetchRows) {
+        return fetchRows({ url, headers, count })
       }
 
       const response = await fetch(url, { headers })

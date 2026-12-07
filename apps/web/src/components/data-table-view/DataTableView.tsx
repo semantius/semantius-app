@@ -11,7 +11,7 @@ import { isFilterColumn, presetFiltersOf } from '@/lib/filterColumns'
 import { fileDownloadTarget } from '@/lib/fileUrl'
 import { FileDownloadButton } from '@/components/ui-ext/file-download'
 import { enumEntries, enumEntry, enumLabel, useFormattingLocale, useT, type TranslateFn } from '@/i18n'
-import { useTable } from '@/hooks/useTable'
+import { useTable, type FetchTableRows } from '@/hooks/useTable'
 import { useUpdateRecord } from '@/hooks/useTableMutations'
 import { useConfirmDelete } from '@/hooks/useConfirmDelete'
 import { useUserHasPermission } from '@/hooks/useUserPermissions'
@@ -197,6 +197,19 @@ export interface DataTableViewProps {
   syncUrl?: boolean
   /** Initial sort, when the default (order_column, else primary key desc) is wrong. */
   initialSorting?: SortingState
+  /**
+   * Path under the API base to GET instead of the table name. Use `rpc/my_tasks`
+   * for a table-valued function that returns this entity's rows. The schema,
+   * form and mutations still use the table.
+   */
+  resource?: string
+  /**
+   * Replace the GET. Receives the URL useTable would have requested (query
+   * string included) and the headers it would have sent. The cache key still
+   * follows `resource` (or the table name), so a custom fetch that reads a
+   * different path must set `resource` too.
+   */
+  fetchRows?: FetchTableRows<RecordType>
 }
 
 /** JSON Schema `type` unwrapped to a single name (`["integer","null"]` → `"integer"`). */
@@ -408,6 +421,8 @@ export function DataTableView({
   extraFilters,
   syncUrl = true,
   initialSorting,
+  resource,
+  fetchRows,
 }: DataTableViewProps) {
   const tableMetadata = metadata.table as TableMetadata | undefined
 
@@ -638,6 +653,8 @@ export function DataTableView({
     query,
     count: true,
     placeholderData: (prev) => prev,
+    resource,
+    fetchRows,
   })
 
   if (error) throw error
