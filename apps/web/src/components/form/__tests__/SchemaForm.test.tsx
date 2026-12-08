@@ -8,7 +8,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { ProtectedRoute } from '@/components/ProtectedRoute'
 import { setRuleUser } from '@/lib/ruleContext'
 import { AppHarness, bootApp } from '@/test/appHarness'
-import { db, deleteVitestModules, moduleFixture } from '@/test/moduleFixture'
+import { db } from '@/test/moduleFixture'
 import { testToken } from '@/test/session'
 import { callRpc } from '@/lib/apiClient'
 import { disableCollector } from '@/i18n/missing'
@@ -1570,49 +1570,29 @@ describe('rollup drill-down against the tenant schema', () => {
     await bootApp()
   })
 
-  // A rollup whose link is a `reference` (not a `parent`) is missing from
-  // `children`, so the form has no plural for it and loads the linked table's
-  // schema: the path no form-harness test above can take. `fields` is on every
-  // tenant; the parent schema is assembled here with `children: []` so that
-  // load still happens.
+  // Northwind suppliers.product_count counts products over products.supplier_id.
+  // That is a `reference` link, and get_schema lists only `parent` links as
+  // children, so the form has no plural for it and loads the products schema:
+  // the path no form-harness test above can take.
   it('names the link from the linked table plural when children is empty', async () => {
-    const fields = await callRpc<EntityMetadata>('get_schema', { p_table_name: 'fields' }, testToken())
-    const plural = fields.table?.plural_label || 'Fields'
-    const schema = {
-      type: 'object',
-      properties: {
-        id: { type: 'integer', format: 'int32', title: 'Id', ctype: 'id' },
-        field_count: {
-          type: 'integer',
-          format: 'int32',
-          title: 'Field count',
-          ctype: 'rollup',
-          inputMode: 'default',
-          rollup: {
-            function: 'count',
-            link_field: 'fields.table_name',
-            include_hidden_rows: true,
-          },
-        },
-      },
-      table: {
-        table_name: 'entities',
-        module_slug: 'admin',
-        id_column: 'id',
-        label_column: 'id',
-      },
-      children: [],
-    } as SchemaObject
+    const metadata = await callRpc<EntityMetadata>('get_schema', { p_table_name: 'suppliers' }, testToken())
+    expect(metadata.children ?? []).toEqual([])
+    expect(metadata.properties?.product_count?.rollup?.link_field).toBe('products.supplier_id')
+    const idColumn = String(metadata.table?.id_column)
 
     render(
       <AppHarness>
         <TooltipProvider>
-          <SchemaForm schema={schema} formMode="edit" initialValue={{ id: 9, field_count: 2 }} />
+          <SchemaForm
+            schema={metadata as SchemaObject}
+            formMode="edit"
+            initialValue={{ [idColumn]: 9, product_count: 2 }}
+          />
         </TooltipProvider>
       </AppHarness>,
     )
 
-    expect(await screen.findByRole('link', { name: `Open ${plural}` })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Open Products' })).toBeInTheDocument()
   })
 })
 
@@ -2755,10 +2735,6 @@ describe('an input_type_rule with set_record uses the referenced row', () => {
   })
 
   it('fetches a row whose id comes from another row, once that row has arrived', async () => {
-    const fixture = moduleFixture('SchemaForm.test.tsx')
-    const created = await db('/modules', { method: 'POST', body: JSON.stringify(fixture) })
-    expect(created.ok, await created.clone().text()).toBe(true)
-
     const res = await db('/modules?select=id,module_name&limit=2&order=id.asc')
     expect(res.ok).toBe(true)
     const [first, second] = (await res.json()) as Array<{ id: number; module_name: string }>
@@ -2766,40 +2742,34 @@ describe('an input_type_rule with set_record uses the referenced row', () => {
 
     // The inner id is computed from the outer row, so the second row can only be
     // asked for once the first has arrived.
-    try {
-      // The inner id is computed from the outer row, so the second row can only be
-      // asked for once the first has arrived.
-      const innerId = { '-': [{ var: 'm.id' }, first.id - second.id] }
-      const schema = {
-        type: 'object',
-        properties: {
-          module_id: { type: 'integer', format: 'int32', title: 'Module', reference_table: 'modules', reference_table_id_column: 'id' },
-          note: {
-            type: 'string',
-            format: 'text',
-            title: 'Note',
-            input_type_rule: {
-              set_record: [
-                'm',
-                'modules',
-                { var: 'module_id' },
-                { set_record: ['n', 'modules', innerId, { if: [{ '==': [{ var: 'n.module_name' }, second.module_name] }, 'hidden', 'default'] }] },
-              ],
-            },
+    const innerId = { '-': [{ var: 'm.id' }, first.id - second.id] }
+    const schema = {
+      type: 'object',
+      properties: {
+        module_id: { type: 'integer', format: 'int32', title: 'Module', reference_table: 'modules', reference_table_id_column: 'id' },
+        note: {
+          type: 'string',
+          format: 'text',
+          title: 'Note',
+          input_type_rule: {
+            set_record: [
+              'm',
+              'modules',
+              { var: 'module_id' },
+              { set_record: ['n', 'modules', innerId, { if: [{ '==': [{ var: 'n.module_name' }, second.module_name] }, 'hidden', 'default'] }] },
+            ],
           },
         },
-      } as SchemaObject
+      },
+    } as SchemaObject
 
-      render(
-        <AppHarness>
-          <SchemaForm schema={schema} formMode="edit" initialValue={{ module_id: first.id, note: '' }} />
-        </AppHarness>,
-      )
+    render(
+      <AppHarness>
+        <SchemaForm schema={schema} formMode="edit" initialValue={{ module_id: first.id, note: '' }} />
+      </AppHarness>,
+    )
 
-      await waitFor(() => expect(screen.queryByLabelText(/^Note/)).not.toBeInTheDocument())
-    } finally {
-      await deleteVitestModules()
-    }
+    await waitFor(() => expect(screen.queryByLabelText(/^Note/)).not.toBeInTheDocument())
   })
 })
 

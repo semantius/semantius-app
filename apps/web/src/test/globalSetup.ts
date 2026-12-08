@@ -1,5 +1,6 @@
 import type { TestProject } from 'vitest/node'
 import { exchangeApiKeyForToken } from './exchangeApiKeyForToken'
+import { requireNwind } from './requireNwind'
 
 /**
  * Mint ONE access token for the whole run and hand it to every project.
@@ -37,6 +38,10 @@ export default async function setup(project: TestProject) {
   }
 
   const { access_token, expires_in } = await exchangeApiKeyForToken()
+
+  // Before any test: a tenant without Northwind stops the run here, saying the
+  // test database needs a reset (see requireNwind.ts).
+  await requireNwind(org, access_token)
 
   // Everything provided must survive structuredClone, so these are primitives.
   project.provide('accessToken', access_token)
