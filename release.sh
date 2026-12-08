@@ -33,22 +33,24 @@
 #   * **no CHANGELOG preview.** This repository has no CHANGELOG.md, so the
 #     release body is GitHub's generated notes (`generate_release_notes`).
 #
-# Usage: ./release.sh vX.Y.Z[-pre] [-y] [--allow-dirty]
+# Usage: ./release.sh vX.Y.Z[-pre] [-y] [--allow-dirty] [--disable-tests]
 set -euo pipefail
 cd "$(dirname "$0")"
 
 die() { printf 'release: %s\n' "$*" >&2; exit 1; }
 
 VERSION="${1:-}"
-[ -n "$VERSION" ] || die "usage: ./release.sh vX.Y.Z[-pre] [-y] [--allow-dirty]"
+[ -n "$VERSION" ] || die "usage: ./release.sh vX.Y.Z[-pre] [-y] [--allow-dirty] [--disable-tests]"
 shift
 
 ASSUME_YES=0
 ALLOW_DIRTY=0
+DISABLE_TESTS=0
 for arg in "$@"; do
   case "$arg" in
     -y|--yes) ASSUME_YES=1 ;;
     --allow-dirty) ALLOW_DIRTY=1 ;;
+    --disable-tests) DISABLE_TESTS=1 ;;
     *) die "unknown option: $arg" ;;
   esac
 done
@@ -139,13 +141,16 @@ fi
 # local copy, not a replacement. Neither side defines WHAT the checks are; both
 # defer to `pnpm check` in package.json, so they cannot drift apart.
 #
-# SKIP_TESTS=1 skips only THIS local copy, to save a few minutes when you have
-# just run the checks by hand. It does NOT let a broken tree publish: the tag
-# triggers the `checks` job, which build-and-push depends on, so the failure
-# simply moves from here to CI — after the tag exists, which is the worse place
-# to find it. Deliberately noisy for that reason.
-if [ "${SKIP_TESTS:-0}" = "1" ]; then
-  echo "release: WARNING - lint, tests and build skipped (SKIP_TESTS=1)" >&2
+# --disable-tests (or SKIP_TESTS=1, the same switch) skips only THIS local copy,
+# to save a few minutes when you have just run the checks by hand. It does NOT
+# let a broken tree publish: the tag triggers the `checks` job, which
+# build-and-push depends on, so the failure simply moves from here to CI — after
+# the tag exists, which is the worse place to find it. Deliberately noisy for
+# that reason.
+if [ "$DISABLE_TESTS" -eq 1 ] || [ "${SKIP_TESTS:-0}" = "1" ]; then
+  SKIPPED_BY="--disable-tests"
+  [ "$DISABLE_TESTS" -eq 1 ] || SKIPPED_BY="SKIP_TESTS=1"
+  echo "release: WARNING - lint, tests and build skipped ($SKIPPED_BY)" >&2
 else
   echo "release: running lint + unit tests (pnpm check)..."
   pnpm check || die "pnpm check failed - fix it before releasing (the tag would fail CI anyway)"

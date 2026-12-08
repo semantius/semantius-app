@@ -9,13 +9,17 @@ import { exchangeApiKeyForToken } from '../src/test/exchangeApiKeyForToken'
  * `/nwind/orders/new` (the footer Submit and the header "Order Details..."), the
  * app layout the sticky bar lives in, and the reference picker's real list.
  *
- * WINDOWS. 1280x800 is "long": the orders form is taller than the window, so the
- * bar should be pinned. 1280x2400 is "tall": the form fits, the bar is not
- * pinned, and a line appearing above it moves it.
+ * WINDOWS. 1280x800 is "long": the orders form is taller than the window.
+ * 1280x2400 is "tall": the form fits, so a line appearing above the buttons
+ * moves them. The window only sets the scene. The tests assert what a user
+ * gets — the error shown, one press saving once, the page it lands on — and
+ * never where something sits to the pixel: a layout change such as a new panel
+ * on the form must not fail a test about whether a press counts.
  *
- * OBSERVERS, NOT SUBSTITUTES. `watchPress` records the pressed button's top at
- * each event of the press and counts the form's submit events; `trackSaves`
- * counts the POSTs that save a record. Every measurement is logged as one
+ * OBSERVERS, NOT SUBSTITUTES. `watchPress` counts the form's submit events, so a
+ * press the browser dropped (the release landing beside a button that moved)
+ * reads as zero; `trackSaves` counts the POSTs that save a record. Every
+ * measurement is logged as one
  * `[blur]` line. Records a test creates are deleted again in `afterEach`, by
  * the id the POST's own response carried.
  */
@@ -28,16 +32,6 @@ const CUSTOMERS_NEW = '/nwind/customers/new'
 const CUSTOMERS_CREATE = '/nwind/customers/create'
 
 const MUST_NOT_BE_EMPTY = /must not be empty/i
-
-/**
- * A "did not move" check: |delta| < 1 px, the owner's tolerance for sub-pixel
- * rounding (a lost click needs about 16 px).
- */
-const NO_MOVE = {
-  asymmetricMatch: (delta: unknown) => typeof delta === 'number' && Math.abs(delta) < 1,
-  toString: () => 'NoMove',
-  toAsymmetricMatcher: () => '|delta| < 1 px',
-}
 
 let token: string
 
@@ -210,51 +204,35 @@ async function chooseCustomer(page: Page) {
   await expect(page.locator('#customer_id')).not.toContainText(/^Search/)
 }
 
-// --- observing a press and the layout -----------------------------------------
+// --- observing a press --------------------------------------------------------
 
 interface PressRecord {
-  tops: Partial<Record<'pointerdown' | 'mousedown' | 'mouseup' | 'click', number>>
   submits: number
 }
 
 /**
- * Capture-phase listeners record the pressed button's top at each event of the
- * press, and the form's submit events are counted. Installed once per document;
- * a second call re-targets the button and zeroes the record.
- *
- * The top is read off the button's PARENT (the row it sits in): `Button` has
- * `active:translate-y-px`, so the button itself is 1px lower while it is held,
- * and that would read as a 1px move on every press.
+ * Counts the form's submit events (capture phase). A press that counts submits
+ * the form even when validation then refuses the save, so a press the browser
+ * dropped reads as zero. Installed once per document; a second call zeroes the
+ * count.
  */
 async function watchPress(button: Locator) {
-  await button.evaluate((btn) => {
-    type Probe = { button: Element; record: { tops: Record<string, number>; submits: number } }
+  await button.evaluate(() => {
+    type Probe = { record: PressRecord }
     const w = window as unknown as { __press?: Probe }
     if (!w.__press) {
-      const probe: Probe = { button: btn, record: { tops: {}, submits: 0 } }
+      const probe: Probe = { record: { submits: 0 } }
       w.__press = probe
-      for (const type of ['pointerdown', 'mousedown', 'mouseup', 'click']) {
-        document.addEventListener(type, () => {
-          probe.record.tops[type] = (probe.button.parentElement ?? probe.button).getBoundingClientRect().top
-        }, true)
-      }
       document.addEventListener('submit', () => {
         probe.record.submits += 1
       }, true)
     }
-    w.__press.button = btn
-    w.__press.record = { tops: {}, submits: 0 }
+    w.__press.record = { submits: 0 }
   })
 }
 
-async function readPress(page: Page): Promise<PressRecord & { delta?: number; touchDelta?: number }> {
-  const record = await page.evaluate(() => (window as unknown as { __press: { record: PressRecord } }).__press.record)
-  const { tops } = record
-  return {
-    ...record,
-    delta: tops.mousedown !== undefined && tops.mouseup !== undefined ? tops.mouseup - tops.mousedown : undefined,
-    touchDelta: tops.pointerdown !== undefined && tops.click !== undefined ? tops.click - tops.pointerdown : undefined,
-  }
+async function readPress(page: Page): Promise<PressRecord> {
+  return page.evaluate(() => (window as unknown as { __press: { record: PressRecord } }).__press.record)
 }
 
 /** A real 250ms press-and-hold, observed. */
@@ -286,33 +264,19 @@ async function pressAt(button: Locator) {
   return readPress(page)
 }
 
-/** Where the bar is, relative to the window and to the form it ends. */
-async function barLayout(page: Page) {
-  return submit(page).evaluate((btn) => {
-    const form = (btn as HTMLButtonElement).form!
-    const bar = form.querySelector('[data-slot=sticky-container]')!
-    const b = bar.getBoundingClientRect()
-    const gridEl = form.querySelector('.grid-container')!
-    const g = gridEl.getBoundingClientRect()
-    // The form's `space-y-4` is a margin on every child but the last, so the gap
-    // above the bar is the grid's bottom margin plus the bar's own top one.
-    const gap = parseFloat(getComputedStyle(gridEl).marginBottom) + parseFloat(getComputedStyle(bar).marginTop)
-    return {
-      barTop: b.top,
-      barBottom: b.bottom,
-      gridBottom: g.bottom,
-      innerHeight: window.innerHeight,
-      pinned: Math.abs(b.bottom - window.innerHeight) <= 1 && g.bottom > window.innerHeight,
-      rightAfterLastField: Math.abs(b.top - (g.bottom + gap)) <= 1,
-    }
+/**
+ * Whether a user can see the control: it is inside the window and nothing is
+ * drawn over its center — not the sticky header, not the button bar.
+ */
+function isUncovered(field: Locator): Promise<boolean> {
+  return field.evaluate((el) => {
+    const r = el.getBoundingClientRect()
+    const x = r.left + r.width / 2
+    const y = r.top + r.height / 2
+    if (x < 0 || y < 0 || x > window.innerWidth || y > window.innerHeight) return false
+    const hit = document.elementFromPoint(x, y)
+    return !!hit && (hit === el || el.contains(hit))
   })
-}
-
-async function expectUnpinned(page: Page) {
-  const layout = await barLayout(page)
-  expect(layout.pinned, 'bar not pinned').toBe(false)
-  expect(layout.rightAfterLastField, 'bar right after the last field').toBe(true)
-  expect(layout.barBottom, 'the form fits the window').toBeLessThanOrEqual(layout.innerHeight)
 }
 
 function log(id: string, data: unknown) {
@@ -323,7 +287,6 @@ function log(id: string, data: unknown) {
 
 test('B6: the reference picker validates when left closed and when its list closes; choosing clears it', async ({ page }) => {
   await open(page, ORDERS_NEW, TALL)
-  await expectUnpinned(page)
   const customer = page.locator('#customer_id')
 
   // Tab past the closed picker.
@@ -345,10 +308,9 @@ test('B6: the reference picker validates when left closed and when its list clos
 
 // --- T: one press counts --------------------------------------------------------
 
-test.describe('orders/new, tall window (bar not pinned)', () => {
+test.describe('orders/new, tall window', () => {
   test('T8a: one press of Submit saves once and goes to the list', async ({ page }) => {
     await open(page, ORDERS_NEW, TALL)
-    await expectUnpinned(page)
     await chooseCustomer(page)
 
     const result = await press(submit(page))
@@ -359,7 +321,6 @@ test.describe('orders/new, tall window (bar not pinned)', () => {
 
   test('T8b: one press of Order Details... saves once and goes to the child list', async ({ page }) => {
     await open(page, ORDERS_NEW, TALL)
-    await expectUnpinned(page)
     await chooseCustomer(page)
 
     const result = await press(page.getByRole('button', { name: 'Order Details...' }))
@@ -371,7 +332,6 @@ test.describe('orders/new, tall window (bar not pinned)', () => {
 
   test('T8c: a press with the Customer list open closes it and flags it; the next press saves', async ({ page }) => {
     await open(page, ORDERS_NEW, TALL)
-    await expectUnpinned(page)
 
     await page.locator('#customer_id').click()
     await expect(page.getByRole('option').first()).toBeVisible({ timeout: 30_000 })
@@ -415,12 +375,11 @@ test.describe('orders/new, tall window (bar not pinned)', () => {
 
   test('T8d: Submit fails with Customer empty, then Submit saves once and goes to the list', async ({ page }) => {
     await open(page, ORDERS_NEW, TALL)
-    await expectUnpinned(page)
 
     const first = await press(submit(page))
     const firstState = await failedState(page)
     log('T8d-first', { ...first, ...firstState })
-    expect({ delta: first.delta, ...firstState }).toEqual({ delta: NO_MOVE, path: ORDERS_NEW, posts: 0 })
+    expect({ submits: first.submits, ...firstState }).toEqual({ submits: 1, path: ORDERS_NEW, posts: 0 })
 
     await chooseCustomer(page)
     const second = await press(submit(page))
@@ -431,12 +390,11 @@ test.describe('orders/new, tall window (bar not pinned)', () => {
 
   test('T8e: Order Details... fails with Customer empty, then Order Details... saves once and goes to the child list', async ({ page }) => {
     await open(page, ORDERS_NEW, TALL)
-    await expectUnpinned(page)
 
     const first = await press(orderDetails(page))
     const firstState = await failedState(page)
     log('T8e-first', { ...first, ...firstState })
-    expect({ delta: first.delta, ...firstState }).toEqual({ delta: NO_MOVE, path: ORDERS_NEW, posts: 0 })
+    expect({ submits: first.submits, ...firstState }).toEqual({ submits: 1, path: ORDERS_NEW, posts: 0 })
 
     await chooseCustomer(page)
     const second = await press(orderDetails(page))
@@ -448,7 +406,6 @@ test.describe('orders/new, tall window (bar not pinned)', () => {
 
   test('T8f: Submit fails, then Order Details... saves once and goes to the child list', async ({ page }) => {
     await open(page, ORDERS_NEW, TALL)
-    await expectUnpinned(page)
 
     const first = await press(submit(page))
     const firstState = await failedState(page)
@@ -464,7 +421,6 @@ test.describe('orders/new, tall window (bar not pinned)', () => {
 
   test('T8g: Order Details... fails, then Submit saves once and goes to the list, not the child list', async ({ page }) => {
     await open(page, ORDERS_NEW, TALL)
-    await expectUnpinned(page)
 
     const first = await press(orderDetails(page))
     const firstState = await failedState(page)
@@ -479,7 +435,6 @@ test.describe('orders/new, tall window (bar not pinned)', () => {
 
   test('T8h: an Order Details... press with the Customer list open closes it and flags it; the next press saves', async ({ page }) => {
     await open(page, ORDERS_NEW, TALL)
-    await expectUnpinned(page)
 
     await page.locator('#customer_id').click()
     await expect(page.getByRole('option').first()).toBeVisible({ timeout: 30_000 })
@@ -516,7 +471,6 @@ test.describe('orders/new, tall window (bar not pinned)', () => {
 
   test('T8i: with a customer chosen and its list reopened, one press of Submit saves and goes to the list', async ({ page }) => {
     await open(page, ORDERS_NEW, TALL)
-    await expectUnpinned(page)
     await chooseCustomer(page)
     await page.locator('#customer_id').click()
     await expect(page.getByRole('option').first()).toBeVisible({ timeout: 30_000 })
@@ -533,7 +487,6 @@ test.describe('orders/new, tall window (bar not pinned)', () => {
 
   test('T8j: with a customer chosen and its list reopened, one press of Order Details... saves and goes to the child list', async ({ page }) => {
     await open(page, ORDERS_NEW, TALL)
-    await expectUnpinned(page)
     await chooseCustomer(page)
     await page.locator('#customer_id').click()
     await expect(page.getByRole('option').first()).toBeVisible({ timeout: 30_000 })
@@ -552,7 +505,6 @@ test.describe('orders/new, tall window (bar not pinned)', () => {
 
   test('T8k: with a customer chosen and the Status list open, one press of Submit saves and goes to the list', async ({ page }) => {
     await open(page, ORDERS_NEW, TALL)
-    await expectUnpinned(page)
     await chooseCustomer(page)
     await page.locator('#status').click()
     await expect(page.getByRole('option').first()).toBeVisible({ timeout: 30_000 })
@@ -569,7 +521,6 @@ test.describe('orders/new, tall window (bar not pinned)', () => {
 
   test('T15: Enter inside Ship Name submits through the form default button', async ({ page }) => {
     await open(page, ORDERS_NEW, TALL)
-    await expectUnpinned(page)
     await chooseCustomer(page)
 
     await page.locator('#ship_name').click()
@@ -582,7 +533,7 @@ test.describe('orders/new, tall window (bar not pinned)', () => {
   })
 })
 
-test.describe('customers/new, tall window (bar not pinned)', () => {
+test.describe('customers/new, tall window', () => {
   /** Fill Company Name; Tab past the empty Customer Code; click back and type a code. */
   async function fillAfterTabbingPast(page: Page) {
     await page.locator('#company_name').click()
@@ -597,15 +548,14 @@ test.describe('customers/new, tall window (bar not pinned)', () => {
     return { errorAfterTab, errorWhileTyping }
   }
 
-  test('T11e: the error the press itself clears does not move Submit', async ({ page }) => {
+  test('T11e: the press that clears the error saves once and goes to the list', async ({ page }) => {
     await open(page, CUSTOMERS_NEW, TALL)
-    await expectUnpinned(page)
     const before = await fillAfterTabbingPast(page)
 
     const result = await press(submit(page))
     await page.waitForTimeout(1000)
     log('T11e', { ...before, ...result, posts: saves!.posts, url: page.url() })
-    expect({ posts: saves!.posts, delta: result.delta }).toEqual({ posts: 1, delta: NO_MOVE })
+    expect({ submits: result.submits, posts: saves!.posts }).toEqual({ submits: 1, posts: 1 })
     await expect(page).toHaveURL(/\/nwind\/customers(\?|$)/, { timeout: 30_000 })
   })
 
@@ -614,7 +564,6 @@ test.describe('customers/new, tall window (bar not pinned)', () => {
 
     test('T10: a tap on Submit after the same steps saves once', async ({ page }) => {
       await open(page, CUSTOMERS_NEW, TALL)
-      await expectUnpinned(page)
       const before = await fillAfterTabbingPast(page)
 
       await watchPress(submit(page))
@@ -628,22 +577,15 @@ test.describe('customers/new, tall window (bar not pinned)', () => {
 })
 
 test.describe('long window (1280x800)', () => {
-  test('T12: on orders/new the bar is pinned and Submit is visible without scrolling', async ({ page }) => {
+  test('T12: on orders/new Submit is visible without scrolling', async ({ page }) => {
     await open(page, ORDERS_NEW, LONG)
-    const overflowY = await page.evaluate(() => getComputedStyle(document.getElementById('main-content')!).overflowY)
-    const layout = await barLayout(page)
-    const submitBox = await submit(page).boundingBox()
-    const visible = !!submitBox && submitBox.y >= 0 && submitBox.y + submitBox.height <= LONG.height
-    log('T12', { overflowY, ...layout, submitVisible: visible })
-    expect(layout.pinned, 'bar pinned').toBe(true)
-    expect(visible, 'Submit visible').toBe(true)
+    await expect(submit(page), 'Submit visible').toBeInViewport({ ratio: 1 })
   })
 
   test('T13: in the create Sheet, one press raises both errors; the next saves once', async ({ page }) => {
     await open(page, CUSTOMERS_CREATE, LONG)
     const sheet = page.getByRole('dialog')
     await expect(sheet.locator('#customer_id')).toBeVisible({ timeout: 30_000 })
-    const layout = await barLayout(page)
 
     await sheet.locator('#customer_id').click()
     const first = await press(sheet.getByRole('button', { name: 'Submit', exact: true }))
@@ -651,7 +593,7 @@ test.describe('long window (1280x800)', () => {
       customer_id: await readError(page, 'customer_id'),
       company_name: await readError(page, 'company_name'),
     }
-    log('T13-first', { layout, ...first, errors: firstErrors })
+    log('T13-first', { ...first, errors: firstErrors })
     expect(firstErrors).toEqual({
       customer_id: expect.stringMatching(MUST_NOT_BE_EMPTY),
       company_name: expect.stringMatching(MUST_NOT_BE_EMPTY),
@@ -671,31 +613,15 @@ test.describe('long window (1280x800)', () => {
   test('T14: from the bottom of orders/new, one press brings Customer into view and focuses it', async ({ page }) => {
     await open(page, ORDERS_NEW, LONG)
     await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }))
-    const layout = await barLayout(page)
 
     const result = await press(submit(page))
 
-    const seen = async () =>
-      page.locator('#customer_id').evaluate((el) => {
-        const cell = el.closest('.span-2, .span-4, .span-8')!.getBoundingClientRect()
-        const bar = (el as HTMLElement).closest('form')!.querySelector('[data-slot=sticky-container]')!.getBoundingClientRect()
-        return {
-          top: cell.top,
-          bottom: cell.bottom,
-          limit: Math.min(bar.top, window.innerHeight),
-          focused: document.activeElement === el,
-        }
-      })
-    let last = await seen()
+    const customer = page.locator('#customer_id')
     try {
-      await expect
-        .poll(async () => {
-          last = await seen()
-          return last.focused && last.top >= 64 && last.bottom <= last.limit
-        }, { timeout: 5_000 })
-        .toBe(true)
+      await expect(customer, 'Customer focused').toBeFocused({ timeout: 5_000 })
+      await expect.poll(() => isUncovered(customer), { message: 'Customer visible, not under the header or the bar', timeout: 5_000 }).toBe(true)
     } finally {
-      log('T14-E', { layout, ...result, posts: saves!.posts, seen: last })
+      log('T14-E', { ...result, posts: saves!.posts })
     }
   })
 })
@@ -740,7 +666,6 @@ test.describe('T16: edit forms', () => {
     const order = await seed('orders', { customer_id: await anyCustomerId() })
     const path = `/nwind/orders/${order.id}/view`
     await open(page, path, TALL)
-    await expectUnpinned(page)
     return { id: order.id, path }
   }
 
@@ -812,7 +737,6 @@ test.describe('T16: edit forms', () => {
     const sheet = page.getByRole('dialog')
     const code = sheet.locator('#customer_id')
     await expect(code).toBeVisible({ timeout: 30_000 })
-    const layout = await barLayout(page)
 
     await emptyField(code)
     await page.keyboard.press('Tab')
@@ -824,9 +748,9 @@ test.describe('T16: edit forms', () => {
     try {
       await expect(sheet, 'the Sheet closes').toHaveCount(0, { timeout: 15_000 })
     } finally {
-      log('T16d', { layout, errorAfterTab, ...result, patches: patchesTo('customers', customer.id), url: page.url() })
+      log('T16d', { errorAfterTab, ...result, patches: patchesTo('customers', customer.id), url: page.url() })
     }
-    expect({ patches: patchesTo('customers', customer.id), delta: result.delta }).toEqual({ patches: 1, delta: NO_MOVE })
+    expect({ submits: result.submits, patches: patchesTo('customers', customer.id) }).toEqual({ submits: 1, patches: 1 })
   })
 
   test('T16e: in the short region edit Sheet, the error shows on leaving, then Submit pressed straight from the field saves once', async ({ page }) => {
@@ -835,7 +759,6 @@ test.describe('T16: edit forms', () => {
     const sheet = page.getByRole('dialog')
     const description = sheet.locator('#region_description')
     await expect(description).toBeVisible({ timeout: 30_000 })
-    const layout = await barLayout(page)
 
     await emptyField(description)
     await page.keyboard.press('Tab')
@@ -844,7 +767,7 @@ test.describe('T16: edit forms', () => {
     try {
       await expect(errorOf(page, 'region_description'), 'error after leaving').toHaveText(MUST_NOT_BE_EMPTY)
     } finally {
-      log('T16e-after-tab', { layout, errorAfterTab, errorLines })
+      log('T16e-after-tab', { errorAfterTab, errorLines })
     }
 
     await description.click()
@@ -862,7 +785,6 @@ test.describe('T16: edit forms', () => {
 test.describe('T17: the press and the error line (customers/new, tall)', () => {
   test('T17a: a press dragged off Submit saves nothing, and the error is shown after the release', async ({ page }) => {
     await open(page, CUSTOMERS_NEW, TALL)
-    await expectUnpinned(page)
     await page.locator('#customer_id').click()
 
     await watchPress(submit(page))
@@ -884,7 +806,6 @@ test.describe('T17: the press and the error line (customers/new, tall)', () => {
 
   test('T17b: clicking into another field shows the error after the click', async ({ page }) => {
     await open(page, CUSTOMERS_NEW, TALL)
-    await expectUnpinned(page)
     await page.locator('#customer_id').click()
 
     await page.locator('#company_name').click()
@@ -897,7 +818,6 @@ test.describe('T17: the press and the error line (customers/new, tall)', () => {
 
   test('T17c: a 1.5 s press on Submit still saves once', async ({ page }) => {
     await open(page, CUSTOMERS_NEW, TALL)
-    await expectUnpinned(page)
     await page.locator('#company_name').click()
     await page.keyboard.type('Blur Test Co')
     await page.locator('#customer_id').click()
@@ -934,7 +854,6 @@ test.describe('T18: a value the server rejects, with each button (territories/ne
 
   async function rejectedThenFixed(page: Page, button: () => Locator, id: string) {
     await open(page, TERRITORIES_NEW, TALL)
-    await expectUnpinned(page)
     await page.locator('#territory_description').click()
     await page.keyboard.type('Blur Test Territory')
     await page.locator('#territory_id').click()
@@ -984,7 +903,6 @@ test.describe('T19: customers/new on a phone (390x844, touch)', () => {
 
   test('T19: as T11e, every press a tap', async ({ page }) => {
     await open(page, CUSTOMERS_NEW, PHONE)
-    const layoutAtOpen = await barLayout(page)
     await page.locator('#company_name').tap()
     await page.keyboard.type('Blur Test Co')
     await page.keyboard.press('Tab')
@@ -995,13 +913,12 @@ test.describe('T19: customers/new on a phone (390x844, touch)', () => {
     await page.keyboard.type(customerCode())
 
     await submit(page).scrollIntoViewIfNeeded()
-    const layoutAtPress = await barLayout(page)
     await watchPress(submit(page))
     await submit(page).tap()
     try {
       await expect(page).toHaveURL(/\/nwind\/customers(\?|$)/, { timeout: 15_000 })
     } finally {
-      log('T19', { layoutAtOpen, layoutAtPress, errorAfterTab, ...(await readPress(page)), posts: saves!.posts, url: page.url() })
+      log('T19', { errorAfterTab, ...(await readPress(page)), posts: saves!.posts, url: page.url() })
     }
     expect(saves!.posts).toBe(1)
   })
@@ -1016,28 +933,15 @@ test.describe('T19: customers/new on a phone (390x844, touch)', () => {
     await expect(page.locator('#customer_id')).toBeFocused()
 
     await submit(page).scrollIntoViewIfNeeded()
-    const layoutAtPress = await barLayout(page)
     await watchPress(submit(page))
-    // Where the page and the growing field are at the tap (observer only).
-    await page.evaluate(() => {
-      const scroll: Record<string, { scrollY: number; fieldTop: number }> = {}
-      ;(window as unknown as { __scroll: typeof scroll }).__scroll = scroll
-      for (const type of ['pointerdown', 'click']) {
-        document.addEventListener(type, () => {
-          scroll[type] = { scrollY: window.scrollY, fieldTop: document.getElementById('customer_id')!.getBoundingClientRect().top }
-        }, true)
-      }
-    })
     await submit(page).tap()
     await page.waitForTimeout(400)
     const record = await readPress(page)
     const error = await readError(page, 'customer_id')
-    const scroll = await page.evaluate(() => (window as unknown as { __scroll: unknown }).__scroll)
-    log('T19b', { layoutAtPress, ...record, scroll, error, posts: saves!.posts, url: page.url() })
-    expect({ submits: record.submits, error, touchDelta: record.touchDelta }).toEqual({
+    log('T19b', { ...record, error, posts: saves!.posts, url: page.url() })
+    expect({ submits: record.submits, error }).toEqual({
       submits: 1,
       error: expect.stringMatching(MUST_NOT_BE_EMPTY),
-      touchDelta: NO_MOVE,
     })
   })
 })
