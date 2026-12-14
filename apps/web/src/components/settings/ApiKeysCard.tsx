@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Key, Plus, Trash2, Copy, Check, Loader2 } from 'lucide-react'
 import { useRpc, useRpcMutation, rpcQueryKey } from '@/hooks/useRpc'
-import { getConfig } from '@/lib/config'
 import { Trans } from '@lingui/react'
+import { cliApiKeyEnv } from './cliApiKeyEnv'
 import { useFormattingLocale, useT } from '@/i18n'
 import { formatDateForDisplay, type DateFormat } from '@/lib/date-format'
 import { Button } from '@/components/ui/button'
@@ -96,12 +96,12 @@ export function ApiKeysCard({ userId = 0 }: { userId?: number }) {
   const [copiedEnv, setCopiedEnv] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<ApiKey | null>(null)
 
-  const orgName = getConfig().tenantName ?? ''
-
   const handleCreate = () => {
     if (!keyName.trim()) return
     createMutation.mutate({ p_user_id: userId, p_description: keyName.trim() })
   }
+
+  const cliEnv = cliApiKeyEnv(newApiKey, window.location.origin)
 
   const handleCopy = async () => {
     await navigator.clipboard.writeText(newApiKey)
@@ -277,8 +277,8 @@ export function ApiKeysCard({ userId = 0 }: { userId?: number }) {
           </div>
           <p className="text-xs text-muted-foreground">{t('Semantius CLI configuration')}</p>
           <div className="relative">
-            <code className="block w-full rounded-md bg-muted p-3 pr-12 font-mono text-sm whitespace-pre">
-              {`SEMANTIUS_API_KEY=${newApiKey}\nSEMANTIUS_ORG=${orgName}`}
+            <code className="block w-full rounded-md bg-muted p-3 pr-12 font-mono text-sm break-all">
+              {cliEnv}
             </code>
             <Button
               variant="ghost"
@@ -286,7 +286,7 @@ export function ApiKeysCard({ userId = 0 }: { userId?: number }) {
               className="absolute right-1 top-1"
               aria-label={copiedEnv ? t('CLI configuration copied') : t('Copy CLI configuration')}
               onClick={async () => {
-                await navigator.clipboard.writeText(`SEMANTIUS_API_KEY=${newApiKey}\nSEMANTIUS_ORG=${orgName}`)
+                await navigator.clipboard.writeText(cliEnv)
                 setCopiedEnv(true)
                 setTimeout(() => setCopiedEnv(false), 2000)
               }}

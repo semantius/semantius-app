@@ -7,6 +7,7 @@ import { chooseRowMenuItem, findRow } from '@/test/menu'
 import { testToken, clearSession } from '@/test/session'
 import { disableCollector } from '@/i18n/missing'
 import { callRpc } from '@/lib/apiClient'
+import { createApiKeyAndExpectCliEnv, deletePrefixedApiKeys } from '@/test/apiKeyCreatedDialog'
 import { clearRuntimeEnv } from '@/test/runtimeConfig'
 import type { EntityMetadata } from '@/types/metadata'
 import { Users } from './Users'
@@ -127,5 +128,24 @@ describe('Users — Manage API keys', () => {
     await ui.keyboard('{Enter}')
     expect(await screen.findByRole('menu')).toBeInTheDocument()
     expect(screen.queryByRole('menuitem', { name: 'Manage API keys' })).not.toBeInTheDocument()
+  })
+
+  it('shows the CLI env as SEMANTIUS_API_KEY=key@origin on an agent key', async () => {
+    agent = await createAgent(displayName)
+    const ui = userEvent.setup()
+    const name = `${PREFIX}cli_env_${crypto.randomUUID().slice(0, 8)}`
+    renderInApp(<Users moduleId="admin" table_name="users" recordId="" metadata={metadata} />, {
+      initialEntries: ['/admin/users'],
+      anyPath: true,
+    })
+    await screen.findByRole('button', { name: 'Add Agent' })
+    await findRow(displayName)
+    await chooseRowMenuItem(ui, displayName, 'Manage API keys')
+    expect(await screen.findByRole('heading', { level: 1, name: displayName })).toBeVisible()
+    try {
+      await createApiKeyAndExpectCliEnv(name)
+    } finally {
+      await deletePrefixedApiKeys(agent.id, `${PREFIX}cli_env_`)
+    }
   })
 })
