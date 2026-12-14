@@ -27,7 +27,7 @@ export async function createApiKeyAndExpectCliEnv(name: string): Promise<void> {
     expect(env).toBe(cliApiKeyEnv(rawKey, host))
     expect(env).not.toMatch(/SEMANTIUS_ORG/)
     expect(screen.getByText('For your agent')).toBeVisible()
-    expect(agent).toBe(`Store the following environment variable to access Semantius ${env}`)
+    expect(agent).toBe(`Store the following environment variable to access Semantius\n${env}`)
   })
 }
 

@@ -415,7 +415,7 @@
     "Sorting canceled. Sortable item \"{item}\" returned to position {position} of {total}.": "Sorting canceled. Sortable item \"{item}\" returned to position {position} of {total}.",
     "Source": "Source",
     "Status": "Status",
-    "Store the following environment variable to access Semantius {env}": "Store the following environment variable to access Semantius {env}",
+    "Store the following environment variable to access Semantius": "Store the following environment variable to access Semantius",
     "Submit": "Submit",
     "Successfully Logged Out": "Successfully Logged Out",
     "Suspended": "Suspended",

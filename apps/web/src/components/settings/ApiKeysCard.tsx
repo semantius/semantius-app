@@ -60,16 +60,20 @@ function CopyableCode({
   copyLabel,
   copiedLabel,
   onCopy,
+  preserveNewlines = false,
 }: {
   value: string
   copied: boolean
   copyLabel: string
   copiedLabel: string
   onCopy: () => void
+  preserveNewlines?: boolean
 }) {
   return (
     <div className="relative">
-      <code className="block w-full rounded-md bg-muted p-3 pr-12 font-mono text-sm break-all">
+      <code
+        className={`block w-full rounded-md bg-muted p-3 pr-12 font-mono text-sm break-all${preserveNewlines ? ' whitespace-pre-wrap' : ''}`}
+      >
         {value}
       </code>
       <Button
@@ -134,9 +138,7 @@ export function ApiKeysCard({ userId = 0 }: { userId?: number }) {
 
   const { backendType, tenantName } = getConfig()
   const cliEnv = cliApiKeyEnv(newApiKey, cliApiKeyHost(backendType, tenantName, window.location.origin))
-  const agentInstruction = t('Store the following environment variable to access Semantius {env}', {
-    env: cliEnv,
-  })
+  const agentInstruction = `${t('Store the following environment variable to access Semantius')}\n${cliEnv}`
 
   const handleCopy = async (which: 'key' | 'cli' | 'agent', text: string) => {
     await navigator.clipboard.writeText(text)
@@ -318,6 +320,7 @@ export function ApiKeysCard({ userId = 0 }: { userId?: number }) {
             copyLabel={t('Copy agent configuration')}
             copiedLabel={t('Agent configuration copied')}
             onCopy={() => void handleCopy('agent', agentInstruction)}
+            preserveNewlines
           />
           <DialogFooter>
             <Button onClick={() => setShowNewKeyDialog(false)}>{t('Done')}</Button>

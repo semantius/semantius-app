@@ -362,7 +362,7 @@
     "Sorting canceled. Sortable item \"{item}\" returned to position {position} of {total}.": "Sortierung abgebrochen. Sortierbares Element „{item}“ wurde auf Position {position} von {total} zurückgesetzt.",
     "Source": "Ausgangstext",
     "Status": "Status",
-    "Store the following environment variable to access Semantius {env}": "Speichern Sie die folgende Umgebungsvariable, um auf Semantius zuzugreifen {env}",
+    "Store the following environment variable to access Semantius": "Speichern Sie die folgende Umgebungsvariable, um auf Semantius zuzugreifen",
     "Submit": "Absenden",
     "Successfully Logged Out": "Erfolgreich abgemeldet",
     "Suspended": "Gesperrt",
