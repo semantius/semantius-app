@@ -1,13 +1,14 @@
 import userEvent from '@testing-library/user-event'
 import { screen, waitFor, within } from '@testing-library/react'
-import { expect } from 'vitest'
+import { expect, inject } from 'vitest'
 import { callRpc } from '@/lib/apiClient'
 import { testToken } from './session'
 import { cliApiKeyEnv } from '@/components/settings/cliApiKeyEnv'
 
 /**
  * Create an API key through the card's dialogs and assert the CLI env line
- * is `SEMANTIUS_API_KEY=<key>@<web-app origin>` with no org variable.
+ * is `SEMANTIUS_API_KEY=<key>@https://<org>.semantius.app` on cloud, plus the
+ * agent instruction block, with no org variable.
  */
 export async function createApiKeyAndExpectCliEnv(name: string): Promise<void> {
   const ui = userEvent.setup()
@@ -17,13 +18,16 @@ export async function createApiKeyAndExpectCliEnv(name: string): Promise<void> {
   await ui.click(within(create).getByRole('button', { name: 'Create' }))
 
   const created = await screen.findByRole('dialog', { name: 'API Key Created' })
+  const host = `https://${inject('orgSlug')}.semantius.app`
   await waitFor(() => {
     const codes = [...created.querySelectorAll('code')].map((el) => el.textContent ?? '')
-    expect(codes).toHaveLength(2)
-    const [rawKey, env] = codes
+    expect(codes).toHaveLength(3)
+    const [rawKey, env, agent] = codes
     expect(rawKey).toMatch(/^(sk|uk)-/)
-    expect(env).toBe(cliApiKeyEnv(rawKey, window.location.origin))
+    expect(env).toBe(cliApiKeyEnv(rawKey, host))
     expect(env).not.toMatch(/SEMANTIUS_ORG/)
+    expect(screen.getByText('For your agent')).toBeVisible()
+    expect(agent).toBe(`Store the following environment variable to access Semantius ${env}`)
   })
 }
 

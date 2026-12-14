@@ -3,7 +3,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Key, Plus, Trash2, Copy, Check, Loader2 } from 'lucide-react'
 import { useRpc, useRpcMutation, rpcQueryKey } from '@/hooks/useRpc'
 import { Trans } from '@lingui/react'
-import { cliApiKeyEnv } from './cliApiKeyEnv'
+import { cliApiKeyEnv, cliApiKeyHost } from './cliApiKeyEnv'
+import { getConfig } from '@/lib/config'
 import { useFormattingLocale, useT } from '@/i18n'
 import { formatDateForDisplay, type DateFormat } from '@/lib/date-format'
 import { Button } from '@/components/ui/button'
@@ -53,6 +54,37 @@ interface CreateApiKeyResult {
  */
 const KEY_DATE: DateFormat = 'date'
 
+function CopyableCode({
+  value,
+  copied,
+  copyLabel,
+  copiedLabel,
+  onCopy,
+}: {
+  value: string
+  copied: boolean
+  copyLabel: string
+  copiedLabel: string
+  onCopy: () => void
+}) {
+  return (
+    <div className="relative">
+      <code className="block w-full rounded-md bg-muted p-3 pr-12 font-mono text-sm break-all">
+        {value}
+      </code>
+      <Button
+        variant="ghost"
+        size="icon"
+        className="absolute right-1 top-1"
+        aria-label={copied ? copiedLabel : copyLabel}
+        onClick={onCopy}
+      >
+        {copied ? <Check className="h-4 w-4 text-green-600" /> : <Copy className="h-4 w-4" />}
+      </Button>
+    </div>
+  )
+}
+
 /**
  * API keys for one user. `userId` 0 is the signed-in user (the PostgREST
  * convention `list_api_keys` / `generate_api_key` already use on Settings);
@@ -92,8 +124,7 @@ export function ApiKeysCard({ userId = 0 }: { userId?: number }) {
   const [keyName, setKeyName] = useState('')
   const [showNewKeyDialog, setShowNewKeyDialog] = useState(false)
   const [newApiKey, setNewApiKey] = useState('')
-  const [copied, setCopied] = useState(false)
-  const [copiedEnv, setCopiedEnv] = useState(false)
+  const [copied, setCopied] = useState<'key' | 'cli' | 'agent' | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<ApiKey | null>(null)
 
   const handleCreate = () => {
@@ -101,12 +132,16 @@ export function ApiKeysCard({ userId = 0 }: { userId?: number }) {
     createMutation.mutate({ p_user_id: userId, p_description: keyName.trim() })
   }
 
-  const cliEnv = cliApiKeyEnv(newApiKey, window.location.origin)
+  const { backendType, tenantName } = getConfig()
+  const cliEnv = cliApiKeyEnv(newApiKey, cliApiKeyHost(backendType, tenantName, window.location.origin))
+  const agentInstruction = t('Store the following environment variable to access Semantius {env}', {
+    env: cliEnv,
+  })
 
-  const handleCopy = async () => {
-    await navigator.clipboard.writeText(newApiKey)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
+  const handleCopy = async (which: 'key' | 'cli' | 'agent', text: string) => {
+    await navigator.clipboard.writeText(text)
+    setCopied(which)
+    setTimeout(() => setCopied(null), 2000)
   }
 
   const handleDelete = () => {
@@ -261,39 +296,29 @@ export function ApiKeysCard({ userId = 0 }: { userId?: number }) {
               {t("Copy your API key now. You won't be able to see it again.")}
             </DialogDescription>
           </DialogHeader>
-          <div className="relative">
-            <code className="block w-full rounded-md bg-muted p-3 pr-12 font-mono text-sm break-all">
-              {newApiKey}
-            </code>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="absolute right-1 top-1"
-              aria-label={copied ? t('API key copied') : t('Copy API key')}
-              onClick={handleCopy}
-            >
-              {copied ? <Check className="h-4 w-4 text-green-600" /> : <Copy className="h-4 w-4" />}
-            </Button>
-          </div>
+          <CopyableCode
+            value={newApiKey}
+            copied={copied === 'key'}
+            copyLabel={t('Copy API key')}
+            copiedLabel={t('API key copied')}
+            onCopy={() => void handleCopy('key', newApiKey)}
+          />
           <p className="text-xs text-muted-foreground">{t('Semantius CLI configuration')}</p>
-          <div className="relative">
-            <code className="block w-full rounded-md bg-muted p-3 pr-12 font-mono text-sm break-all">
-              {cliEnv}
-            </code>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="absolute right-1 top-1"
-              aria-label={copiedEnv ? t('CLI configuration copied') : t('Copy CLI configuration')}
-              onClick={async () => {
-                await navigator.clipboard.writeText(cliEnv)
-                setCopiedEnv(true)
-                setTimeout(() => setCopiedEnv(false), 2000)
-              }}
-            >
-              {copiedEnv ? <Check className="h-4 w-4 text-green-600" /> : <Copy className="h-4 w-4" />}
-            </Button>
-          </div>
+          <CopyableCode
+            value={cliEnv}
+            copied={copied === 'cli'}
+            copyLabel={t('Copy CLI configuration')}
+            copiedLabel={t('CLI configuration copied')}
+            onCopy={() => void handleCopy('cli', cliEnv)}
+          />
+          <p className="text-xs text-muted-foreground">{t('For your agent')}</p>
+          <CopyableCode
+            value={agentInstruction}
+            copied={copied === 'agent'}
+            copyLabel={t('Copy agent configuration')}
+            copiedLabel={t('Agent configuration copied')}
+            onCopy={() => void handleCopy('agent', agentInstruction)}
+          />
           <DialogFooter>
             <Button onClick={() => setShowNewKeyDialog(false)}>{t('Done')}</Button>
           </DialogFooter>

@@ -130,7 +130,7 @@ describe('Users — Manage API keys', () => {
     expect(screen.queryByRole('menuitem', { name: 'Manage API keys' })).not.toBeInTheDocument()
   })
 
-  it('shows the CLI env as SEMANTIUS_API_KEY=key@origin on an agent key', async () => {
+  it('shows the CLI env as SEMANTIUS_API_KEY=key@https://org.semantius.app on an agent key', async () => {
     agent = await createAgent(displayName)
     const ui = userEvent.setup()
     const name = `${PREFIX}cli_env_${crypto.randomUUID().slice(0, 8)}`

@@ -68,7 +68,7 @@ describe('settings page — API Keys card', () => {
     expect(requested('generate_api_key')).toBe(false)
   })
 
-  it('shows the CLI env as SEMANTIUS_API_KEY=key@origin, with no org line', async () => {
+  it('shows the CLI env as SEMANTIUS_API_KEY=key@https://org.semantius.app, with an agent block', async () => {
     await bootApp()
     const name = `${PREFIX}cli_env_${crypto.randomUUID().slice(0, 8)}`
     try {
