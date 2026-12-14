@@ -96,6 +96,8 @@ delete flow to `DataTableView`; the form to `DataFormPage` → `SchemaForm`.
 | Callback | Signature | Consumed by | When absent |
 | --- | --- | --- | --- |
 | `getRowMenuItems` | `(record) => RowMenuItem[]` | `DataTableView`'s row "..." menu; the items are appended before Delete | no extra items |
+| `addLabel` | `string` | The list page's add button; replaces "Add {singular}" | `t('Add {label}', { label: singular_label })` |
+| `createDefaults` | `Record<string, unknown>` | `DataFormPage` on create, merged over schema defaults and under a parent-filter value | schema defaults only |
 | `renderDeleteConfirmation` | `(props: DeleteConfirmationProps) => ReactNode` | `DataTableView`; replaces the delete confirmation dialog, while the grid keeps the mutation, refetch and toast | the generic `ConfirmDeleteDialog` |
 | `onBeforeSubmit` | `(submitter: Element \| null) => void` | `SchemaForm`, through `DataFormPage`, in the Sheet, the Dialog and the standalone page; runs on submit **before validation**, after EntityView's own child-button handling | nothing runs |
 | `onAfterSubmit` | `() => void` | `SchemaForm`, through `DataFormPage`, after a valid submit's `onSubmit` has settled without throwing | nothing runs |
@@ -141,7 +143,7 @@ export function Modules(props: EntityViewProps) {
 
 `admin/ConfirmDeleteModuleDialog.tsx` is the dialog: step 1 is the warning, step 2
 the typed slug, and it calls the `handleConfirm` it was given. `admin/Users.tsx` is
-the `getRowMenuItems` example: a "Manage API keys" row-menu entry for agent users.
+the `addLabel`, `createDefaults` and `getRowMenuItems` example: the add button reads "Add Agent", a create form starts with Is Agent on, and a "Manage API keys" row-menu entry for agent users opens that agent's keys page.
 `admin/Entities.tsx` and `admin/Fields.tsx` are the `onAfterSubmit` example: saving
 either table drops every cached `get_schema` so a field added on Fields appears on
 the entity form without a reload.
@@ -192,8 +194,9 @@ suite on a new substitution.
 
 The tests: `EntityView.test.tsx` (the generic delete dialog, unchanged),
 `admin/Modules.test.tsx` (the override end to end: typed slug, delete, focus
-return, a fresh dialog per Delete) and `admin/ConfirmDeleteModuleDialog.test.tsx`
-(the dialog's own rules, with its props supplied by hand).
+return, a fresh dialog per Delete), `admin/ConfirmDeleteModuleDialog.test.tsx`
+(the dialog's own rules, with its props supplied by hand) and `admin/Users.test.tsx`
+(Add Agent, Is Agent default, Manage API keys opening the shared keys page).
 
 ## Files here that are not live
 

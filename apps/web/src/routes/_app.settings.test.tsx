@@ -2,6 +2,8 @@ import { describe, it, expect, afterEach, vi, type MockInstance } from 'vitest'
 import { screen, waitFor } from '@testing-library/react'
 import { Route } from './_app.settings'
 import { bootApp, renderInApp } from '@/test/appHarness'
+import { PREFIX } from '@/test/moduleFixture'
+import { createApiKeyAndExpectCliEnv, deletePrefixedApiKeys } from '@/test/apiKeyCreatedDialog'
 import { clearRuntimeEnv } from '@/test/runtimeConfig'
 import { clearSession } from '@/test/session'
 
@@ -64,6 +66,17 @@ describe('settings page — API Keys card', () => {
     expect(screen.queryByRole('button', { name: 'Add new API key' })).toBeNull()
     expect(requested('list_api_keys')).toBe(false)
     expect(requested('generate_api_key')).toBe(false)
+  })
+
+  it('shows the CLI env as SEMANTIUS_API_KEY=key@https://org.semantius.app, with an agent block', async () => {
+    await bootApp()
+    const name = `${PREFIX}cli_env_${crypto.randomUUID().slice(0, 8)}`
+    try {
+      renderInApp(<SettingsPage />)
+      await createApiKeyAndExpectCliEnv(name)
+    } finally {
+      await deletePrefixedApiKeys(0, `${PREFIX}cli_env_`)
+    }
   })
 })
 
