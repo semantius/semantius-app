@@ -25,9 +25,14 @@ interface DataFormPageProps {
    * `attached_to` — never sent on an update (91025).
    */
   createExtras?: Record<string, unknown>
+  /**
+   * Starting values for a create form, merged over schema defaults and under
+   * a parent-filter value. Ignored when `recordId` is set.
+   */
+  createDefaults?: Record<string, unknown>
 }
 
-export function DataFormPage({ schema, recordId, onClose, formMode, formId, onBeforeSubmit, onAfterSubmit, createExtras }: DataFormPageProps) {
+export function DataFormPage({ schema, recordId, onClose, formMode, formId, onBeforeSubmit, onAfterSubmit, createExtras, createDefaults }: DataFormPageProps) {
   const t = useT()
   const tableName = schema.table?.table_name
   const idColumn = schema.table?.id_column
@@ -164,10 +169,14 @@ export function DataFormPage({ schema, recordId, onClose, formMode, formId, onBe
         ? (Number.isNaN(Number(_pv)) ? _pv : Number(_pv))
         : _pv
       : undefined
-  const effectiveInitialValue =
-    parentField && parentValue !== undefined
-      ? { ...(recordData || {}), [parentField]: parentValue }
-      : recordData
+  // Create defaults fill gaps the schema leaves (a boolean that should start
+  // true). They never overlay an existing row, and a parent filter still wins
+  // so a child created from a parent link keeps that foreign key.
+  const effectiveInitialValue = {
+    ...(!recordId ? (createDefaults ?? {}) : {}),
+    ...(recordData || {}),
+    ...(parentField && parentValue !== undefined ? { [parentField]: parentValue } : {}),
+  }
 
   // Mutation errors render inside the form's sticky footer (above the buttons) so
   // they stay visible even when the footer is pinned to the bottom of a scroll area.

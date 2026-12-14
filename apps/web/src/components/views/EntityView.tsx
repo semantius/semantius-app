@@ -33,6 +33,18 @@ type RecordType = Record<string, unknown>
 export interface EntityViewCustomization {
   /** Extra entries for the row "..." menu, appended before Delete. */
   getRowMenuItems?: (record: RecordType) => RowMenuItem[]
+  /**
+   * Replaces the list page's "Add {singular}" button label. Absent means the
+   * generic sentence with the model's singular label.
+   */
+  addLabel?: string
+  /**
+   * Merged into a create form's starting values, over the schema defaults.
+   * Edit forms never see it. Keep the object identity stable when it is a
+   * constant — a new literal each render is harmless here (the form is not
+   * the grid), but a module-scope object is the cheaper read.
+   */
+  createDefaults?: Record<string, unknown>
   /** Replaces the delete confirmation dialog; see `DeleteConfirmationProps`. */
   renderDeleteConfirmation?: (props: DeleteConfirmationProps) => React.ReactNode
   /**
@@ -99,6 +111,7 @@ function StandaloneFormView({
   parentRecordPath,
   onBeforeSubmit,
   onAfterSubmit,
+  createDefaults,
 }: {
   metadata: EntityViewProps['metadata']
   recordId: string | null
@@ -111,6 +124,7 @@ function StandaloneFormView({
   parentRecordPath?: string
   onBeforeSubmit?: EntityViewCustomization['onBeforeSubmit']
   onAfterSubmit?: EntityViewCustomization['onAfterSubmit']
+  createDefaults?: EntityViewCustomization['createDefaults']
 }) {
   const t = useT()
   const navigate = useNavigate()
@@ -233,12 +247,13 @@ function StandaloneFormView({
         formId={FORM_ID}
         onBeforeSubmit={handleBeforeSubmit}
         onAfterSubmit={onAfterSubmit}
+        createDefaults={createDefaults}
       />
     </div>
   )
 }
 
-export function EntityView({ moduleId: _moduleId, table_name: _table_name, recordId: _recordId, metadata, getRowMenuItems, renderDeleteConfirmation, onBeforeSubmit, onAfterSubmit, resource, fetchRows, excludeColumns: extraExcludeColumns }: EntityViewProps & EntityViewCustomization) {
+export function EntityView({ moduleId: _moduleId, table_name: _table_name, recordId: _recordId, metadata, getRowMenuItems, addLabel, createDefaults, renderDeleteConfirmation, onBeforeSubmit, onAfterSubmit, resource, fetchRows, excludeColumns: extraExcludeColumns }: EntityViewProps & EntityViewCustomization) {
   const t = useT()
   const navigate = useNavigate()
   const router = useRouter()
@@ -437,6 +452,7 @@ export function EntityView({ moduleId: _moduleId, table_name: _table_name, recor
         parentRecordPath={parentRecordPath}
         onBeforeSubmit={onBeforeSubmit}
         onAfterSubmit={onAfterSubmit}
+        createDefaults={createDefaults}
       />
     )
   }
@@ -567,7 +583,7 @@ export function EntityView({ moduleId: _moduleId, table_name: _table_name, recor
             {/* The model's label goes in as a placeholder, spelled exactly as
                 the model spells it — the sentence around it is what changes
                 per language, not the noun. */}
-            {t('Add {label}', { label: metadata.table?.singular_label || t('Record') })}
+            {addLabel ?? t('Add {label}', { label: metadata.table?.singular_label || t('Record') })}
           </Button>
         )}
       </div>
@@ -628,6 +644,7 @@ export function EntityView({ moduleId: _moduleId, table_name: _table_name, recor
               formId={OVERLAY_FORM_ID}
               onBeforeSubmit={handleOverlayBeforeSubmit}
               onAfterSubmit={onAfterSubmit}
+              createDefaults={createDefaults}
             />
           </div>
         </SheetContent>
@@ -654,6 +671,7 @@ export function EntityView({ moduleId: _moduleId, table_name: _table_name, recor
             formId={OVERLAY_FORM_ID}
             onBeforeSubmit={handleOverlayBeforeSubmit}
             onAfterSubmit={onAfterSubmit}
+            createDefaults={createDefaults}
           />
         </DialogContent>
       </Dialog>

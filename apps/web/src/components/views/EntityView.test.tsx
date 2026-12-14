@@ -66,6 +66,14 @@ describe('EntityView — the generic delete confirmation', () => {
     expect(rows).toHaveLength(1)
   })
 
+  it('uses addLabel on the add button when the override supplies one', async () => {
+    renderInApp(
+      <EntityView moduleId="admin" table_name="modules" recordId="" metadata={metadata} addLabel="Add Agent" />,
+    )
+    expect(await screen.findByRole('button', { name: 'Add Agent' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Add Module' })).not.toBeInTheDocument()
+  })
+
   it('right-aligns the numeric Id column in the real grid', async () => {
     renderInApp(<EntityView moduleId="admin" table_name="modules" recordId="" metadata={metadata} />)
     await screen.findByRole('button', { name: 'Add Module' })

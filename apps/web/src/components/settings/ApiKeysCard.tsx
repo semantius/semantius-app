@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Key, Plus, Trash2, Copy, Check, Loader2 } from 'lucide-react'
-import { useRpc, useRpcMutation } from '@/hooks/useRpc'
+import { useRpc, useRpcMutation, rpcQueryKey } from '@/hooks/useRpc'
 import { getConfig } from '@/lib/config'
 import { Trans } from '@lingui/react'
 import { useFormattingLocale, useT } from '@/i18n'
@@ -53,14 +53,19 @@ interface CreateApiKeyResult {
  */
 const KEY_DATE: DateFormat = 'date'
 
-export function ApiKeysCard() {
+/**
+ * API keys for one user. `userId` 0 is the signed-in user (the PostgREST
+ * convention `list_api_keys` / `generate_api_key` already use on Settings);
+ * any other id is that user's keys, which is how an admin manages an agent.
+ */
+export function ApiKeysCard({ userId = 0 }: { userId?: number }) {
   const queryClient = useQueryClient()
   const t = useT()
   const formattingLocale = useFormattingLocale()
 
   // Fetch existing API keys
   const { data: apiKeys, isLoading } = useRpc<ApiKey[]>('list_api_keys', {
-    params: { p_user_id: 0 },
+    params: { p_user_id: userId },
   })
 
   // Create API key mutation
@@ -70,7 +75,7 @@ export function ApiKeysCard() {
       setShowNewKeyDialog(true)
       setShowNameDialog(false)
       setKeyName('')
-      queryClient.invalidateQueries({ queryKey: ['rpc', 'list_api_keys'] })
+      queryClient.invalidateQueries({ queryKey: rpcQueryKey('list_api_keys') })
     },
   })
 
@@ -78,7 +83,7 @@ export function ApiKeysCard() {
   const revokeMutation = useRpcMutation<unknown, { p_key_id: string }>('delete_api_key', {
     onSuccess: () => {
       setDeleteTarget(null)
-      queryClient.invalidateQueries({ queryKey: ['rpc', 'list_api_keys'] })
+      queryClient.invalidateQueries({ queryKey: rpcQueryKey('list_api_keys') })
     },
   })
 
@@ -95,7 +100,7 @@ export function ApiKeysCard() {
 
   const handleCreate = () => {
     if (!keyName.trim()) return
-    createMutation.mutate({ p_user_id: 0, p_description: keyName.trim() })
+    createMutation.mutate({ p_user_id: userId, p_description: keyName.trim() })
   }
 
   const handleCopy = async () => {
