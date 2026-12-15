@@ -50,6 +50,12 @@ describe('format coverage', () => {
     expect(controls['multi-reference'].control).not.toBe(controls.json.control)
   })
 
+  it('gives markdown the GitHub-style editor and keeps it out of the grid', () => {
+    expect(controls.markdown.gridColumn).toBe(false)
+    expect(controls.markdown.width).toBe('w')
+    expect(controls.markdown.control).not.toBe(controls.multiline.control)
+  })
+
   it('gives the file format a grid column and a picker, not the JSON editor', () => {
     // Empty is `{}` and a persisted value is a short file_name, so the cell
     // is useful. The JSON family stays out of the grid; this one does not.

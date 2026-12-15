@@ -29,6 +29,7 @@ import { Route as AppModuleIdTable_nameKeyRouteImport } from './routes/_app.$mod
 import { Route as AppCrmHomeDetailRouteImport } from './routes/_app.crm.home.detail'
 import { Route as AppXcustomersIdEditRouteImport } from './routes/_app.xcustomers.$id.edit'
 import { Route as AppModuleIdTable_nameKeyApiKeysRouteImport } from './routes/_app.$moduleId.$table_name.$key.api-keys'
+import { Route as AppModuleIdTable_nameKeyEditRouteImport } from './routes/_app.$moduleId.$table_name.$key.edit'
 import { Route as AppModuleIdTable_nameKeyViewRouteImport } from './routes/_app.$moduleId.$table_name.$key.view'
 
 const AppRoute = AppRouteImport.update({
@@ -138,6 +139,12 @@ const AppModuleIdTable_nameKeyApiKeysRoute =
     path: '/api-keys',
     getParentRoute: () => AppModuleIdTable_nameKeyRoute,
   } as any)
+const AppModuleIdTable_nameKeyEditRoute =
+  AppModuleIdTable_nameKeyEditRouteImport.update({
+    id: '/edit',
+    path: '/edit',
+    getParentRoute: () => AppModuleIdTable_nameKeyRoute,
+  } as any)
 const AppModuleIdTable_nameKeyViewRoute =
   AppModuleIdTable_nameKeyViewRouteImport.update({
     id: '/view',
@@ -165,6 +172,7 @@ export interface FileRoutesByFullPath {
   '/crm/home/detail': typeof AppCrmHomeDetailRoute
   '/xcustomers/$id/edit': typeof AppXcustomersIdEditRoute
   '/$moduleId/$table_name/$key/api-keys': typeof AppModuleIdTable_nameKeyApiKeysRoute
+  '/$moduleId/$table_name/$key/edit': typeof AppModuleIdTable_nameKeyEditRoute
   '/$moduleId/$table_name/$key/view': typeof AppModuleIdTable_nameKeyViewRoute
 }
 export interface FileRoutesByTo {
@@ -186,6 +194,7 @@ export interface FileRoutesByTo {
   '/crm/home/detail': typeof AppCrmHomeDetailRoute
   '/xcustomers/$id/edit': typeof AppXcustomersIdEditRoute
   '/$moduleId/$table_name/$key/api-keys': typeof AppModuleIdTable_nameKeyApiKeysRoute
+  '/$moduleId/$table_name/$key/edit': typeof AppModuleIdTable_nameKeyEditRoute
   '/$moduleId/$table_name/$key/view': typeof AppModuleIdTable_nameKeyViewRoute
 }
 export interface FileRoutesById {
@@ -210,6 +219,7 @@ export interface FileRoutesById {
   '/_app/crm/home/detail': typeof AppCrmHomeDetailRoute
   '/_app/xcustomers/$id/edit': typeof AppXcustomersIdEditRoute
   '/_app/$moduleId/$table_name/$key/api-keys': typeof AppModuleIdTable_nameKeyApiKeysRoute
+  '/_app/$moduleId/$table_name/$key/edit': typeof AppModuleIdTable_nameKeyEditRoute
   '/_app/$moduleId/$table_name/$key/view': typeof AppModuleIdTable_nameKeyViewRoute
 }
 export interface FileRouteTypes {
@@ -234,6 +244,7 @@ export interface FileRouteTypes {
     | '/crm/home/detail'
     | '/xcustomers/$id/edit'
     | '/$moduleId/$table_name/$key/api-keys'
+    | '/$moduleId/$table_name/$key/edit'
     | '/$moduleId/$table_name/$key/view'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -255,6 +266,7 @@ export interface FileRouteTypes {
     | '/crm/home/detail'
     | '/xcustomers/$id/edit'
     | '/$moduleId/$table_name/$key/api-keys'
+    | '/$moduleId/$table_name/$key/edit'
     | '/$moduleId/$table_name/$key/view'
   id:
     | '__root__'
@@ -278,6 +290,7 @@ export interface FileRouteTypes {
     | '/_app/crm/home/detail'
     | '/_app/xcustomers/$id/edit'
     | '/_app/$moduleId/$table_name/$key/api-keys'
+    | '/_app/$moduleId/$table_name/$key/edit'
     | '/_app/$moduleId/$table_name/$key/view'
   fileRoutesById: FileRoutesById
 }
@@ -432,6 +445,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppModuleIdTable_nameKeyApiKeysRouteImport
       parentRoute: typeof AppModuleIdTable_nameKeyRoute
     }
+    '/_app/$moduleId/$table_name/$key/edit': {
+      id: '/_app/$moduleId/$table_name/$key/edit'
+      path: '/edit'
+      fullPath: '/$moduleId/$table_name/$key/edit'
+      preLoaderRoute: typeof AppModuleIdTable_nameKeyEditRouteImport
+      parentRoute: typeof AppModuleIdTable_nameKeyRoute
+    }
     '/_app/$moduleId/$table_name/$key/view': {
       id: '/_app/$moduleId/$table_name/$key/view'
       path: '/view'
@@ -444,12 +464,14 @@ declare module '@tanstack/react-router' {
 
 interface AppModuleIdTable_nameKeyRouteChildren {
   AppModuleIdTable_nameKeyApiKeysRoute: typeof AppModuleIdTable_nameKeyApiKeysRoute
+  AppModuleIdTable_nameKeyEditRoute: typeof AppModuleIdTable_nameKeyEditRoute
   AppModuleIdTable_nameKeyViewRoute: typeof AppModuleIdTable_nameKeyViewRoute
 }
 
 const AppModuleIdTable_nameKeyRouteChildren: AppModuleIdTable_nameKeyRouteChildren =
   {
     AppModuleIdTable_nameKeyApiKeysRoute: AppModuleIdTable_nameKeyApiKeysRoute,
+    AppModuleIdTable_nameKeyEditRoute: AppModuleIdTable_nameKeyEditRoute,
     AppModuleIdTable_nameKeyViewRoute: AppModuleIdTable_nameKeyViewRoute,
   }
 
