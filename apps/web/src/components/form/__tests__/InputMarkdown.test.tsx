@@ -199,6 +199,50 @@ describe('InputMarkdown', () => {
     expect(screen.queryByRole('tab', { name: 'Preview' })).not.toBeInTheDocument()
   })
 
+  it('renders HTML only when the field is readonly', async () => {
+    renderControl(<InputMarkdown name="notes" label="Notes" inputMode="readonly" />, {
+      formMode: 'edit',
+      defaultValues: { notes: '# Hello' },
+    })
+    expect(await screen.findByRole('heading', { name: 'Hello' })).toBeInTheDocument()
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: 'Write' })).not.toBeInTheDocument()
+  })
+
+  it('renders HTML only when the field is disabled', async () => {
+    renderControl(<InputMarkdown name="notes" label="Notes" inputMode="disabled" />, {
+      formMode: 'edit',
+      defaultValues: { notes: '# Hello' },
+    })
+    expect(await screen.findByRole('heading', { name: 'Hello' })).toBeInTheDocument()
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: 'Write' })).not.toBeInTheDocument()
+  })
+
+  it('starts on Write when creating a record', async () => {
+    renderControl(<InputMarkdown name="notes" label="Notes" />, {
+      formMode: 'create',
+      defaultValues: { notes: '# Hello' },
+    })
+    await findEditor('Notes')
+    expect(screen.getByRole('tab', { name: 'Write' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'Preview' })).toHaveAttribute('aria-selected', 'false')
+  })
+
+  it('starts on Preview when editing an existing record, with Write still available', async () => {
+    const user = userEvent.setup()
+    renderControl(<InputMarkdown name="notes" label="Notes" />, {
+      formMode: 'edit',
+      defaultValues: { notes: '# Hello' },
+    })
+    const preview = await screen.findByRole('tab', { name: 'Preview' })
+    expect(preview).toHaveAttribute('aria-selected', 'true')
+    expect(await screen.findByRole('heading', { name: 'Hello' })).toBeInTheDocument()
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: 'Write' }))
+    expect(await findEditor('Notes')).toBeInTheDocument()
+  })
+
   it('renders only a hidden input when hidden', () => {
     const { container } = renderControl(
       <InputMarkdown name="notes" label="Notes" inputMode="hidden" />,
@@ -217,10 +261,26 @@ describe('InputMarkdown', () => {
     expect(header).toContainElement(screen.getByRole('tab', { name: 'Write' }))
     expect(header).toContainElement(screen.getByRole('tab', { name: 'Preview' }))
     expect(header).toContainElement(screen.getByRole('button', { name: 'Bold' }))
-    expect(header).toHaveClass('flex')
+    expect(header).toHaveClass('flex', 'items-stretch')
     // Form-control hairline, not --border: that token is too light on bg-input
     // and the toolbar would sit on the writing surface with no visible split.
     expect(header).toHaveClass('border-b', 'border-input-border')
+    expect(screen.getByRole('tab', { name: 'Write' })).toHaveClass(
+      'group-data-horizontal/tabs:after:bottom-[-1px]',
+    )
+  })
+
+  it('opens markdown links in a new tab', async () => {
+    const user = userEvent.setup()
+    renderControl(<InputMarkdown name="notes" label="Notes" />, {
+      defaultValues: { notes: '[docs](https://example.com)' },
+    })
+    await findEditor('Notes')
+    await user.click(screen.getByRole('tab', { name: 'Preview' }))
+    const link = await screen.findByRole('link', { name: 'docs' })
+    expect(link).toHaveAttribute('href', 'https://example.com')
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer')
   })
 
   it('toggles Preview with Mod+Shift+P and returns focus to Write', async () => {

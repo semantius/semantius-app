@@ -64,6 +64,33 @@ function AttachmentImage({ src, alt }: { src?: string; alt?: string }) {
   return <img src={url} alt={alt ?? ''} className="max-h-[32rem] max-w-full rounded-md" />
 }
 
+const markdownLinkClass = 'text-primary underline underline-offset-2'
+
+function MarkdownAnchor({
+  href,
+  children,
+  download,
+  onClick,
+}: {
+  href?: string
+  children?: ReactNode
+  download?: string
+  onClick?: (event: MouseEvent<HTMLAnchorElement>) => void
+}) {
+  return (
+    <a
+      href={href}
+      download={download}
+      onClick={onClick}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={markdownLinkClass}
+    >
+      {children}
+    </a>
+  )
+}
+
 function AttachmentLink({ href, children }: { href?: string; children?: ReactNode }) {
   const attachments = useMarkdownAttachments()
   const auth = useContext(AuthContext)
@@ -92,27 +119,19 @@ function AttachmentLink({ href, children }: { href?: string; children?: ReactNod
 
   if (parsed?.kind === 'pending') {
     return (
-      <a href={pending?.previewUrl} download={pending?.name} className="text-primary underline underline-offset-2">
+      <MarkdownAnchor href={pending?.previewUrl} download={pending?.name}>
         {children}
-      </a>
+      </MarkdownAnchor>
     )
   }
   if (parsed?.kind === 'saved') {
     return (
-      <a
-        href={href}
-        className="text-primary underline underline-offset-2"
-        onClick={onClick}
-      >
+      <MarkdownAnchor href={href} onClick={onClick}>
         {children}
-      </a>
+      </MarkdownAnchor>
     )
   }
-  return (
-    <a href={href} className="text-primary underline underline-offset-2" rel="noopener noreferrer">
-      {children}
-    </a>
-  )
+  return <MarkdownAnchor href={href}>{children}</MarkdownAnchor>
 }
 
 function MarkdownImg({ src, alt, resolveAttachment }: { src?: string; alt?: string; resolveAttachment?: MarkdownViewProps['resolveAttachment'] }) {
@@ -171,23 +190,14 @@ function ResolvedPropLink({
 }) {
   const result = resolveAttachment(href)
   if (typeof result === 'string') {
-    return (
-      <a href={result} className="text-primary underline underline-offset-2" rel="noopener noreferrer">
-        {children}
-      </a>
-    )
+    return <MarkdownAnchor href={result}>{children}</MarkdownAnchor>
   }
   if (result == null) {
-    return (
-      <a href={href} className="text-primary underline underline-offset-2">
-        {children}
-      </a>
-    )
+    return <MarkdownAnchor href={href}>{children}</MarkdownAnchor>
   }
   return (
-    <a
+    <MarkdownAnchor
       href={href}
-      className="text-primary underline underline-offset-2"
       onClick={(event) => {
         event.preventDefault()
         void result.then((url) => {
@@ -196,7 +206,7 @@ function ResolvedPropLink({
       }}
     >
       {children}
-    </a>
+    </MarkdownAnchor>
   )
 }
 
@@ -237,11 +247,7 @@ export function MarkdownView({
               }
               return <AttachmentLink href={href}>{children}</AttachmentLink>
             }
-            return (
-              <a href={href} className="text-primary underline underline-offset-2" rel="noopener noreferrer">
-                {children}
-              </a>
-            )
+            return <MarkdownAnchor href={href}>{children}</MarkdownAnchor>
           },
           ul: ({ className: listClass, children }) => (
             <ul

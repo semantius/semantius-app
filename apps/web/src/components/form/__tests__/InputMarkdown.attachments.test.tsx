@@ -157,6 +157,7 @@ describe('markdown attachments against customers', () => {
       anyPath: true,
     })
 
+    await user.click(await screen.findByRole('tab', { name: 'Write' }))
     const notes = await screen.findByRole('textbox', { name: notesTitle(customers) })
     expect(await screen.findByText('Paste, drop, or click to add files')).toBeInTheDocument()
     const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement

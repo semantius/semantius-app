@@ -45,7 +45,10 @@ export interface MarkdownEditorProps {
   onBlur?: () => void
   disabled?: boolean
   readOnly?: boolean
+  /** Render HTML only — no Write/Preview chrome. Used when the field cannot be edited. */
   previewOnly?: boolean
+  /** Selected tab on first paint. Create defaults to Write; opening an existing record defaults to Preview. */
+  defaultTab?: typeof WRITE | typeof PREVIEW
   'aria-labelledby'?: string
   'aria-describedby'?: string
   'aria-invalid'?: boolean
@@ -153,6 +156,7 @@ export function MarkdownEditor({
   disabled,
   readOnly,
   previewOnly,
+  defaultTab,
   'aria-labelledby': ariaLabelledBy,
   'aria-describedby': ariaDescribedBy,
   'aria-invalid': ariaInvalid,
@@ -164,7 +168,7 @@ export function MarkdownEditor({
   const fileInputRef = useRef<HTMLInputElement>(null)
   const rootRef = useRef<HTMLDivElement>(null)
   const selectionRef = useRef({ start: 0, end: 0 })
-  const [tab, setTab] = useState(WRITE)
+  const [tab, setTab] = useState(defaultTab === PREVIEW ? PREVIEW : WRITE)
   const [dragging, setDragging] = useState(false)
   const dragDepth = useRef(0)
 
@@ -428,13 +432,26 @@ export function MarkdownEditor({
       >
         <div
           data-slot="markdown-editor-header"
-          className="flex flex-wrap items-center gap-x-1 border-b border-input-border bg-muted/50 px-1"
+          className="flex flex-wrap items-stretch gap-x-1 border-b border-input-border bg-muted/50 px-1"
         >
-          <TabsList variant="line" className="h-9 shrink-0 bg-transparent p-0">
-            <TabsTrigger value={WRITE} className="px-3">
+          <TabsList
+            variant="line"
+            className="h-auto min-h-9 shrink-0 self-stretch bg-transparent p-0 group-data-horizontal/tabs:h-auto"
+          >
+            {/*
+              Line tabs paint their indicator at bottom-[-5px], which sits below
+              this header's border with a gap. Pin it to the hairline instead.
+            */}
+            <TabsTrigger
+              value={WRITE}
+              className="h-full rounded-none px-3 group-data-horizontal/tabs:after:bottom-[-1px]"
+            >
               {t('Write')}
             </TabsTrigger>
-            <TabsTrigger value={PREVIEW} className="px-3">
+            <TabsTrigger
+              value={PREVIEW}
+              className="h-full rounded-none px-3 group-data-horizontal/tabs:after:bottom-[-1px]"
+            >
               {t('Preview')}
             </TabsTrigger>
           </TabsList>

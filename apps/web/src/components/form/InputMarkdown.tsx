@@ -23,7 +23,9 @@ export function InputMarkdown({
   const readonly = inputMode === 'readonly'
   const disabled = inputMode === 'disabled'
   const hidden = inputMode === 'hidden'
-  const previewOnly = readonly || formMode === 'view'
+  // HTML-only when the field cannot be edited. Opening an existing record
+  // still mounts the editor (Preview tab) so Write remains available.
+  const previewOnly = readonly || disabled || formMode === 'view'
 
   if (hidden) {
     return (
@@ -49,6 +51,7 @@ export function InputMarkdown({
               disabled={disabled}
               readOnly={readonly}
               previewOnly={previewOnly}
+              defaultTab={formMode === 'edit' ? 'preview' : 'write'}
               aria-labelledby={labelledBy(name, label)}
               aria-describedby={describedBy(name, { description, error: field.state.meta.errors?.[0], formMode })}
               aria-invalid={!!field.state.meta.errors?.[0]}

@@ -15,7 +15,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
-import { Pencil, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { DataFormPage } from '@/components/data-table-view/DataFormPage'
 import { useT } from '@/i18n'
@@ -23,30 +23,6 @@ import { childRelationsForForm } from '@/lib/childRelations'
 import { parseReferenceTable } from '@/lib/referenceTable'
 
 type RecordType = Record<string, unknown>
-
-/**
- * Existing records open in view. Edit is an explicit switch, and only when
- * the user holds the table's edit_permission (unnamed = open).
- */
-function recordFormMode(
-  isCreate: boolean,
-  wantEdit: boolean,
-  canEdit: boolean,
-): 'create' | 'edit' | 'view' {
-  if (isCreate) return 'create'
-  return wantEdit && canEdit ? 'edit' : 'view'
-}
-
-function EditRecordButton({ show, onClick }: { show: boolean; onClick: () => void }) {
-  const t = useT()
-  if (!show) return null
-  return (
-    <Button type="button" variant="outline" onClick={onClick}>
-      <Pencil data-icon="inline-start" />
-      {t('Edit')}
-    </Button>
-  )
-}
 
 /**
  * What a per-table override may customize, beyond the route contract
@@ -136,7 +112,6 @@ function StandaloneFormView({
   onBeforeSubmit,
   onAfterSubmit,
   createDefaults,
-  wantEdit,
 }: {
   metadata: EntityViewProps['metadata']
   recordId: string | null
@@ -150,8 +125,6 @@ function StandaloneFormView({
   onBeforeSubmit?: EntityViewCustomization['onBeforeSubmit']
   onAfterSubmit?: EntityViewCustomization['onAfterSubmit']
   createDefaults?: EntityViewCustomization['createDefaults']
-  /** True on `/$id/edit`. Ignored when the user cannot edit — the form stays view. */
-  wantEdit?: boolean
 }) {
   const t = useT()
   const navigate = useNavigate()
@@ -163,9 +136,8 @@ function StandaloneFormView({
   // The child relation whose button submitted the form, to open after the save.
   const postSaveChildRef = useRef<string | null>(null)
   const FORM_ID = 'standalone-record-form'
-  const formMode = recordFormMode(!recordId, !!wantEdit, canEdit)
-  // View: nothing to save, so child buttons navigate. Edit/create still submit first.
-  const isViewOnly = formMode === 'view'
+  // The record is shown, not edited: no permission to edit and an existing row.
+  const isViewOnly = !!recordId && !canEdit
 
   // Fetch just the label column value for the breadcrumb display name
   const { data: labelData } = useTable(metadata.table?.table_name || '', {
@@ -237,7 +209,7 @@ function StandaloneFormView({
         <h1 className="text-3xl font-bold tracking-tight">
           {pageTitle}
         </h1>
-        {(children.length > 0 || (isViewOnly && canEdit && recordId)) && (
+        {children.length > 0 && (
           <div
             className={
               buttonsBelowTitle
@@ -245,10 +217,6 @@ function StandaloneFormView({
                 : 'flex gap-2 flex-wrap justify-end @min-[1350px]:justify-start'
             }
           >
-            <EditRecordButton
-              show={isViewOnly && canEdit && !!recordId}
-              onClick={() => router.history.push(`${viewName}/${recordId}/edit`)}
-            />
             {children.map((child) => (
               <Button
                 key={child.id}
@@ -275,7 +243,7 @@ function StandaloneFormView({
         schema={metadata}
         recordId={recordId}
         onClose={handleSave}
-        formMode={formMode}
+        formMode={recordId ? (canEdit ? 'edit' : 'view') : 'create'}
         formId={FORM_ID}
         onBeforeSubmit={handleBeforeSubmit}
         onAfterSubmit={onAfterSubmit}
@@ -381,10 +349,9 @@ export function EntityView({ moduleId: _moduleId, table_name: _table_name, recor
   /**
    * Single navigation function for all record interactions.
    * mode 'new'  → create form  (page: /new,       overlay: /create)
-   * mode 'open' → view form    (page: /$id/view,  overlay: /$id)
-   * mode 'edit' → edit form    (page: /$id/edit,  overlay: /$id/edit)
+   * mode 'open' → view/edit form (page: /$id/view, overlay: /$id)
    */
-  const navigateForEditMode = useCallback((mode: 'new' | 'open' | 'edit', record?: RecordType) => {
+  const navigateForEditMode = useCallback((mode: 'new' | 'open', record?: RecordType) => {
     if (mode === 'new') {
       if (effectiveEditMode === 'page') {
         // Preserve _pf/_pv so the create form can pre-fill parent field
@@ -395,9 +362,7 @@ export function EntityView({ moduleId: _moduleId, table_name: _table_name, recor
     } else {
       const id = record ? String(record[idColumn]) : undefined
       if (effectiveEditMode === 'page') {
-        navigate({ to: `${view_name}/${id}/${mode === 'edit' ? 'edit' : 'view'}` })
-      } else if (mode === 'edit') {
-        navigatePreservingSearch({ to: `${view_name}/${id}/edit` })
+        navigate({ to: `${view_name}/${id}/view` })
       } else {
         navigatePreservingSearch({
           to: `${view_name}/$id`,
@@ -408,7 +373,6 @@ export function EntityView({ moduleId: _moduleId, table_name: _table_name, recor
   }, [navigate, navigatePreservingSearch, effectiveEditMode, view_name, idColumn])
 
   const openRecord = useCallback((record: RecordType) => navigateForEditMode('open', record), [navigateForEditMode])
-  const editRecord = useCallback((record: RecordType) => navigateForEditMode('edit', record), [navigateForEditMode])
 
   // Same destinations navigateForEditMode('open') computes, expressed as an href
   // so the record's name in the grid is a real link. A row that only has an
@@ -427,12 +391,10 @@ export function EntityView({ moduleId: _moduleId, table_name: _table_name, recor
     return extra.includes(pfColumn) ? extra : [pfColumn, ...extra]
   }, [pfColumn, extraExcludeColumns])
 
-  // Standalone: /module/entity/id/view, /module/entity/id/edit (page mode), or /new
+  // Standalone mode detection: /module/entity/id/view or /module/entity/new
   const standaloneViewMatch = pathname.match(new RegExp(`^${escapedViewName}/([^/]+)/view$`))
-  const standaloneEditMatch = pathname.match(new RegExp(`^${escapedViewName}/([^/]+)/edit$`))
   const isStandaloneNew = pathname === `${view_name}/new`
-  const isStandalone =
-    !!standaloneViewMatch || isStandaloneNew || (effectiveEditMode === 'page' && !!standaloneEditMatch)
+  const isStandalone = !!standaloneViewMatch || isStandaloneNew
 
   // --- Overlay open-state detection (computed before the early return so the
   // width-capture hooks below run unconditionally — see rules-of-hooks note). ---
@@ -476,7 +438,7 @@ export function EntityView({ moduleId: _moduleId, table_name: _table_name, recor
 
   // Render standalone form (with breadcrumbs, no data table)
   if (isStandalone) {
-    const standaloneRecordId = standaloneViewMatch?.[1] || standaloneEditMatch?.[1] || null
+    const standaloneRecordId = standaloneViewMatch?.[1] || null
     return (
       <StandaloneFormView
         metadata={metadata}
@@ -491,7 +453,6 @@ export function EntityView({ moduleId: _moduleId, table_name: _table_name, recor
         onBeforeSubmit={onBeforeSubmit}
         onAfterSubmit={onAfterSubmit}
         createDefaults={createDefaults}
-        wantEdit={!!standaloneEditMatch}
       />
     )
   }
@@ -521,15 +482,11 @@ export function EntityView({ moduleId: _moduleId, table_name: _table_name, recor
   const useWideSidebar = !useModal && isLargeScreen && fieldCount > 10
 
   const OVERLAY_FORM_ID = 'overlay-record-form'
-  const overlayFormMode = recordFormMode(isCreateMode, isEditMode, canEdit)
+
   // Same rule as the standalone view: nothing to save in view mode, so go.
-  const overlayIsViewOnly = overlayFormMode === 'view'
-  const overlayActions = !isCreateMode && (children.length > 0 || (overlayIsViewOnly && canEdit && !!recordId)) && (
+  const overlayIsViewOnly = !isCreateMode && !canEdit
+  const childButtons = !isCreateMode && children.length > 0 && (
     <div className="flex gap-2 flex-wrap justify-end">
-      <EditRecordButton
-        show={overlayIsViewOnly && canEdit && !!recordId}
-        onClick={() => recordId && navigateForEditMode('edit', { [idColumn]: recordId })}
-      />
       {children.map((child) => (
         <Button
           key={child.id}
@@ -571,7 +528,7 @@ export function EntityView({ moduleId: _moduleId, table_name: _table_name, recor
   // Edit route template for DataTableView (used for keyboard/link navigation)
   const editRoute = effectiveEditMode === 'page'
     ? `${view_name}/$id/view`
-    : `${view_name}/$id`
+    : `${view_name}/$id/edit`
 
   // The sheet and the dialog show the same heading, so it is computed once.
   // "{label} {key}" is a message rather than a join because the key follows the
@@ -634,7 +591,7 @@ export function EntityView({ moduleId: _moduleId, table_name: _table_name, recor
       <DataTableView
         metadata={metadata}
         onRowClick={openRecord}
-        onEdit={canEdit ? editRecord : openRecord}
+        onEdit={openRecord}
         onEditModal={openRecord}
         getRowHref={getRowHref}
         rowHrefPreservesSearch={effectiveEditMode !== 'page'}
@@ -671,7 +628,7 @@ export function EntityView({ moduleId: _moduleId, table_name: _table_name, recor
           <SheetHeader>
             <div className="flex items-start justify-between gap-4">
               <SheetTitle>{overlayTitle}</SheetTitle>
-              {overlayActions}
+              {childButtons}
             </div>
           </SheetHeader>
           {/* No bottom padding: the sticky form footer (StickyContainer) must sit flush
@@ -683,7 +640,7 @@ export function EntityView({ moduleId: _moduleId, table_name: _table_name, recor
               schema={metadata}
               recordId={isCreateMode ? null : recordId}
               onClose={handleClose}
-              formMode={overlayFormMode}
+              formMode={isCreateMode ? 'create' : (isEditMode ? 'edit' : (canEdit ? 'edit' : 'view'))}
               formId={OVERLAY_FORM_ID}
               onBeforeSubmit={handleOverlayBeforeSubmit}
               onAfterSubmit={onAfterSubmit}
@@ -703,14 +660,14 @@ export function EntityView({ moduleId: _moduleId, table_name: _table_name, recor
           <DialogHeader>
             <div className="flex items-start justify-between gap-4">
               <DialogTitle>{overlayTitle}</DialogTitle>
-              {overlayActions}
+              {childButtons}
             </div>
           </DialogHeader>
           <DataFormPage
             schema={metadata}
             recordId={isCreateMode ? null : recordId}
             onClose={handleClose}
-            formMode={overlayFormMode}
+            formMode={isCreateMode ? 'create' : (canEdit ? 'edit' : 'view')}
             formId={OVERLAY_FORM_ID}
             onBeforeSubmit={handleOverlayBeforeSubmit}
             onAfterSubmit={onAfterSubmit}
