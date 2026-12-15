@@ -239,8 +239,10 @@ describe('InputMarkdown', () => {
     expect(preview).toHaveAttribute('aria-selected', 'true')
     expect(await screen.findByRole('heading', { name: 'Hello' })).toBeInTheDocument()
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Bold' })).not.toBeInTheDocument()
     await user.click(screen.getByRole('tab', { name: 'Write' }))
     expect(await findEditor('Notes')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Bold' })).toBeInTheDocument()
   })
 
   it('renders only a hidden input when hidden', () => {
@@ -268,6 +270,9 @@ describe('InputMarkdown', () => {
     expect(screen.getByRole('tab', { name: 'Write' })).toHaveClass(
       'group-data-horizontal/tabs:after:bottom-[-1px]',
     )
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('tab', { name: 'Preview' }))
+    expect(screen.queryByRole('button', { name: 'Bold' })).not.toBeInTheDocument()
   })
 
   it('opens markdown links in a new tab', async () => {

@@ -455,29 +455,31 @@ export function MarkdownEditor({
               {t('Preview')}
             </TabsTrigger>
           </TabsList>
-          <Toolbar.Root
-            aria-label={t('Markdown formatting')}
-            className="ml-auto flex flex-wrap items-center gap-0.5 py-0.5"
-          >
-            <Toolbar.Group className="flex flex-wrap items-center">
-              {toolButton(t('Heading'), 'header-3', <Heading />, undefined)}
-              {toolButton(t('Bold'), 'bold', <Bold />, { keyLabel: 'B' })}
-              {toolButton(t('Italic'), 'italic', <Italic />, { keyLabel: 'I' })}
-              {toolButton(t('Quote'), 'quote', <Quote />, { keyLabel: '.', shift: true })}
-              {toolButton(t('Code'), 'code', <Code />, { keyLabel: 'E' })}
-              {toolButton(t('Link'), 'link', <Link />, { keyLabel: 'K' })}
-            </Toolbar.Group>
-            <Toolbar.Separator className="mx-1 h-5 w-px bg-border" />
-            <Toolbar.Group className="flex flex-wrap items-center">
-              {toolButton(t('Bulleted list'), 'unordered-list', <List />, { keyLabel: '8', shift: true })}
-              {toolButton(t('Numbered list'), 'ordered-list', <ListOrdered />, { keyLabel: '7', shift: true })}
-              {toolButton(t('Task list'), 'task-list', <ListTodo />, undefined)}
-            </Toolbar.Group>
-            <Toolbar.Separator className="mx-1 h-5 w-px bg-border" />
-            <Toolbar.Group className="flex flex-wrap items-center">
-              {toolButton(t('Undo'), 'undo', <Undo2 />, undefined)}
-            </Toolbar.Group>
-          </Toolbar.Root>
+          {tab === WRITE ? (
+            <Toolbar.Root
+              aria-label={t('Markdown formatting')}
+              className="ml-auto flex flex-wrap items-center gap-0.5 py-0.5"
+            >
+              <Toolbar.Group className="flex flex-wrap items-center">
+                {toolButton(t('Heading'), 'header-3', <Heading />, undefined)}
+                {toolButton(t('Bold'), 'bold', <Bold />, { keyLabel: 'B' })}
+                {toolButton(t('Italic'), 'italic', <Italic />, { keyLabel: 'I' })}
+                {toolButton(t('Quote'), 'quote', <Quote />, { keyLabel: '.', shift: true })}
+                {toolButton(t('Code'), 'code', <Code />, { keyLabel: 'E' })}
+                {toolButton(t('Link'), 'link', <Link />, { keyLabel: 'K' })}
+              </Toolbar.Group>
+              <Toolbar.Separator className="mx-1 h-5 w-px bg-border" />
+              <Toolbar.Group className="flex flex-wrap items-center">
+                {toolButton(t('Bulleted list'), 'unordered-list', <List />, { keyLabel: '8', shift: true })}
+                {toolButton(t('Numbered list'), 'ordered-list', <ListOrdered />, { keyLabel: '7', shift: true })}
+                {toolButton(t('Task list'), 'task-list', <ListTodo />, undefined)}
+              </Toolbar.Group>
+              <Toolbar.Separator className="mx-1 h-5 w-px bg-border" />
+              <Toolbar.Group className="flex flex-wrap items-center">
+                {toolButton(t('Undo'), 'undo', <Undo2 />, undefined)}
+              </Toolbar.Group>
+            </Toolbar.Root>
+          ) : null}
         </div>
         <TabsContent value={WRITE} className="flex flex-col">
           <Textarea
