@@ -197,6 +197,7 @@ describe('InputMarkdown', () => {
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: 'Write' })).not.toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: 'Preview' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Edit Notes' })).not.toBeInTheDocument()
   })
 
   it('renders HTML only when the field is readonly', async () => {
@@ -207,6 +208,7 @@ describe('InputMarkdown', () => {
     expect(await screen.findByRole('heading', { name: 'Hello' })).toBeInTheDocument()
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: 'Write' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Edit Notes' })).not.toBeInTheDocument()
   })
 
   it('renders HTML only when the field is disabled', async () => {
@@ -217,6 +219,7 @@ describe('InputMarkdown', () => {
     expect(await screen.findByRole('heading', { name: 'Hello' })).toBeInTheDocument()
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: 'Write' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Edit Notes' })).not.toBeInTheDocument()
   })
 
   it('starts on Write when creating a record', async () => {
@@ -227,22 +230,40 @@ describe('InputMarkdown', () => {
     await findEditor('Notes')
     expect(screen.getByRole('tab', { name: 'Write' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('tab', { name: 'Preview' })).toHaveAttribute('aria-selected', 'false')
+    expect(screen.queryByRole('button', { name: 'Edit Notes' })).not.toBeInTheDocument()
   })
 
-  it('starts on Preview when editing an existing record, with Write still available', async () => {
+  it('renders markdown on an existing record, with a pencil on the label that opens Write', async () => {
     const user = userEvent.setup()
     renderControl(<InputMarkdown name="notes" label="Notes" />, {
       formMode: 'edit',
       defaultValues: { notes: '# Hello' },
     })
-    const preview = await screen.findByRole('tab', { name: 'Preview' })
-    expect(preview).toHaveAttribute('aria-selected', 'true')
     expect(await screen.findByRole('heading', { name: 'Hello' })).toBeInTheDocument()
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Bold' })).not.toBeInTheDocument()
-    await user.click(screen.getByRole('tab', { name: 'Write' }))
+    expect(screen.queryByRole('tab', { name: 'Write' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: 'Preview' })).not.toBeInTheDocument()
+    const pencil = screen.getByRole('button', { name: 'Edit Notes' })
+    expect(pencil.closest('div')).toContainElement(screen.getByText('Notes'))
+    await user.click(pencil)
     expect(await findEditor('Notes')).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Write' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('button', { name: 'Bold' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Edit Notes' })).not.toBeInTheDocument()
+  })
+
+  it('places the pencil after the content when the field has no label', async () => {
+    const user = userEvent.setup()
+    renderControl(<InputMarkdown name="notes" />, {
+      formMode: 'edit',
+      defaultValues: { notes: '# Hello' },
+    })
+    expect(await screen.findByRole('heading', { name: 'Hello' })).toBeInTheDocument()
+    const pencil = screen.getByRole('button', { name: 'Edit notes' })
+    expect(pencil.parentElement).toHaveClass('justify-end')
+    await user.click(pencil)
+    expect(await screen.findByRole('textbox')).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Write' })).toHaveAttribute('aria-selected', 'true')
   })
 
   it('renders only a hidden input when hidden', () => {

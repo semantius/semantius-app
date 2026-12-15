@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, type ReactNode } from 'react'
 import { CircleHelp } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -32,6 +32,8 @@ interface FormLabelProps {
   description?: string
   required?: boolean
   error?: boolean
+  /** Sibling of the `<label>`, same row as the hint — never inside the label. */
+  action?: ReactNode
 }
 
 /**
@@ -52,14 +54,14 @@ interface FormLabelProps {
  * still use the button (Enter / Space / tap). A pointer click on a hover-opened
  * hint is ignored so it cannot toggle closed and immediately reopen.
  */
-export function FormLabel({ htmlFor, label, description, required, error }: FormLabelProps) {
+export function FormLabel({ htmlFor, label, description, required, error, action }: FormLabelProps) {
   const t = useT()
   const { formMode } = useFormContext()
   const hostRef = useRef<HTMLDivElement>(null)
   const collapse = useCollapsesFieldDescription(description, hostRef)
   const showHint = formMode !== 'view' && collapse && !!description
 
-  if (!label && !showHint) return null
+  if (!label && !showHint && !action) return null
 
   return (
     <div ref={hostRef} className="flex min-h-5 items-center gap-0.5">
@@ -86,6 +88,7 @@ export function FormLabel({ htmlFor, label, description, required, error }: Form
       {showHint && description && (
         <FieldHintPopover label={label || htmlFor} description={description} />
       )}
+      {action}
     </div>
   )
 }
