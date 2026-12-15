@@ -1440,6 +1440,7 @@
     "{name} deleted": "{name} deleted",
     "{operator} cannot run in the browser.": "{operator} cannot run in the browser.",
     "{start}-{end} of {total, plural, one {# item} other {# items}}": "{start}-{end} of {total, plural, one {# item} other {# items}}",
+    "{table} {key} · Edit": "{table} {key} · Edit",
     "{table} {key} · View": "{table} {key} · View"
   }
 }

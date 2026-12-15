@@ -1106,6 +1106,7 @@
     "{language}: {missing, plural, one {# string} other {# strings}} of {total} still in English.": "{language}: {missing, plural, one {# Text} other {# Texte}} von {total} noch auf Englisch.",
     "{name} deleted": "{name} gelöscht",
     "{start}-{end} of {total, plural, one {# item} other {# items}}": "{start}-{end} von {total, plural, one {# Eintrag} other {# Einträgen}}",
+    "{table} {key} · Edit": "{table} {key} · Bearbeiten",
     "{table} {key} · View": "{table} {key} · Ansicht"
   },
   "obsolete": {

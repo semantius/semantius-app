@@ -56,8 +56,12 @@ the `_app.xcustomers.*` demo routes over any module whose slug is `xcustomers`.
   | Path | Mode |
   | --- | --- |
   | `/{module}/{table}` | list |
-  | `…/create`, `…/{id}`, `…/{id}/edit` | list with the form in an overlay |
-  | `…/{id}/view`, `…/new` | standalone form page, no grid |
+  | `…/create` | list with the create form in an overlay |
+  | `…/{id}` | list with the record in **view** in an overlay |
+  | `…/{id}/edit` | list with the record in **edit** in an overlay (page-mode entities use the standalone edit page instead) |
+  | `…/{id}/view` | standalone **view** page, no grid |
+  | `…/{id}/edit` (page `edit_mode`) | standalone **edit** page, no grid |
+  | `…/new` | standalone create page, no grid |
 
 - **`edit_mode`** from the schema decides where a record opens: `page` navigates to
   the standalone page; `modal` uses the Dialog; `sidebar` uses the Sheet; `auto`
@@ -65,8 +69,13 @@ the `_app.xcustomers.*` demo routes over any module whose slug is `xcustomers`.
   (a non-empty array of either) and as `sidebar` otherwise. The Sheet becomes wide (two-column form, ~900px) on a screen at least
   `lg` wide when the form has more than ten fields; the width is captured when the
   overlay opens and held while it stays open.
+- **Existing records open in view.** Clicking a row, the name link, or `…/{id}` /
+  `…/{id}/view` always shows the form in view mode. Edit is an explicit switch
+  (the Edit button, or the row menu's Edit) to `…/{id}/edit`. Without
+  `edit_permission` the form stays view-only: no Edit control, no Write tab on
+  markdown, no Submit.
 - **The `edit_permission` gate.** When the schema names one, "Add {label}", the
-  form's edit mode and the row menu's Delete all require it.
+  Edit switch, the form's edit mode and the row menu's Delete all require it.
 - **Breadcrumb, bookmark star, heading, description and "Add {label}".**
 - **The parent filter** (`?_pf=<table>.<column>&_pv=<id>`): the grid is filtered to
   one parent record, and the parent's own schema is fetched separately

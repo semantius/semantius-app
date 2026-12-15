@@ -50,8 +50,9 @@ export function hasAllPermissions(rpcUserInfo: PermissionHolder, names: string[]
  * Whether the user may INSERT/UPDATE/DELETE rows of an entity.
  *
  * There is no separate create permission: `edit_permission` on the table is
- * the gate EntityView uses for "Add {label}", the form's edit mode, and the
- * row menu's Delete. An unnamed permission is open to every signed-in user.
+ * the gate EntityView uses for "Add {label}", the Edit switch off view mode,
+ * the form's edit mode, and the row menu's Delete. An unnamed permission is
+ * open to every signed-in user.
  * A named one is closed until `/rpc/get_userinfo` resolves and lists it.
  */
 export function canEditEntity(

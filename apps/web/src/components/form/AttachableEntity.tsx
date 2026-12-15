@@ -1,5 +1,5 @@
 import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react'
-import { Plus } from 'lucide-react'
+import { Pencil, Plus } from 'lucide-react'
 import { ApiErrorDisplay } from '@/components/ApiErrorDisplay'
 import { DataTableView } from '@/components/data-table-view/DataTableView'
 import { Button } from '@/components/ui/button'
@@ -65,10 +65,10 @@ export function AttachableEntity({
   )
   const emptyMessage = t('No {entity} found', { entity: attachable.plural_label })
 
-  const openRecord = (record: RecordType) => {
+  const openRecord = (record: RecordType, mode: 'view' | 'edit' = 'view') => {
     const id = record[idColumn]
     if (id === undefined || id === null) return
-    setForm({ mode: canEdit ? 'edit' : 'view', recordId: String(id) })
+    setForm({ mode: mode === 'edit' && canEdit ? 'edit' : 'view', recordId: String(id) })
   }
 
   const overlayTitle = (() => {
@@ -103,7 +103,7 @@ export function AttachableEntity({
         emptyMessage={emptyMessage}
         emptyIcon={emptyIcon}
         onRowClick={openRecord}
-        onEdit={openRecord}
+        onEdit={(record) => openRecord(record, canEdit ? 'edit' : 'view')}
         onEditModal={openRecord}
       />
     )
@@ -126,7 +126,20 @@ export function AttachableEntity({
           initialFocus={false}
         >
           <DialogHeader>
-            <DialogTitle>{overlayTitle}</DialogTitle>
+            <div className="flex items-start justify-between gap-4">
+              <DialogTitle>{overlayTitle}</DialogTitle>
+              {canEdit && form?.mode === 'view' ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setForm({ mode: 'edit', recordId: form.recordId })}
+                >
+                  <Pencil data-icon="inline-start" />
+                  {t('Edit')}
+                </Button>
+              ) : null}
+            </div>
           </DialogHeader>
           {form && schema ? (
             <Suspense fallback={<AttachableSkeleton />}>

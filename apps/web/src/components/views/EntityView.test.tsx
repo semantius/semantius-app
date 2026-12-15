@@ -258,6 +258,86 @@ describe('EntityView — the standalone create page', () => {
   })
 })
 
+describe('EntityView — existing records open in view', () => {
+  let fixture: ReturnType<typeof moduleFixture>
+  let metadata: EntityMetadata
+  let recordId: string
+  let nameLabel: string
+
+  beforeEach(async () => {
+    await bootApp()
+    disableCollector()
+    fixture = moduleFixture('EntityView.view-mode.test.tsx')
+    const res = await db('/modules', { method: 'POST', body: JSON.stringify(fixture) })
+    expect(res.ok).toBe(true)
+    const created = (await res.json()) as Array<Record<string, unknown>>
+    metadata = await callRpc<EntityMetadata>('get_schema', { p_table_name: 'modules' }, testToken())
+    const idColumn = metadata.table?.id_column || 'id'
+    recordId = String(created[0][idColumn])
+    nameLabel = String(metadata.properties?.module_name?.title ?? 'Module name')
+  })
+
+  afterEach(async () => {
+    await deleteVitestModules()
+  })
+
+  it('opens a standalone record in view and switches to edit when permitted', async () => {
+    const pageMeta: EntityMetadata = {
+      ...metadata,
+      table: { ...metadata.table!, edit_mode: 'page' },
+    }
+    const ui = userEvent.setup()
+    const { router } = renderInApp(
+      <EntityView moduleId="admin" table_name="modules" recordId={recordId} metadata={pageMeta} />,
+      { initialEntries: [`/admin/modules/${recordId}/view`], anyPath: true },
+    )
+
+    await screen.findByLabelText(new RegExp(`^${nameLabel}`))
+    expect(screen.queryByRole('button', { name: 'Submit' })).not.toBeInTheDocument()
+    await ui.click(await screen.findByRole('button', { name: 'Edit' }))
+
+    await waitFor(() => expect(router.history.location.pathname).toBe(`/admin/modules/${recordId}/edit`))
+    expect(await screen.findByRole('button', { name: 'Submit' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
+  })
+
+  it('renders view only, with no Edit switch, when the user cannot edit', async () => {
+    const locked: EntityMetadata = {
+      ...metadata,
+      table: { ...metadata.table!, edit_mode: 'page', edit_permission: 'nope.edit' },
+    }
+    renderInApp(
+      <EntityView moduleId="admin" table_name="modules" recordId={recordId} metadata={locked} />,
+      { initialEntries: [`/admin/modules/${recordId}/view`], anyPath: true },
+    )
+
+    await screen.findByLabelText(new RegExp(`^${nameLabel}`))
+    expect(screen.queryByRole('button', { name: 'Submit' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
+  })
+
+  it('opens an overlay record in view and switches to edit when permitted', async () => {
+    const ui = userEvent.setup()
+    const { router } = renderInApp(
+      <EntityView moduleId="admin" table_name="modules" recordId="" metadata={metadata} />,
+      { initialEntries: [`/admin/modules/${recordId}`], anyPath: true },
+    )
+
+    const sheet = await screen.findByRole('dialog')
+    await waitFor(() => {
+      expect(sheet).toHaveAttribute('data-open')
+      expect(sheet).not.toHaveAttribute('data-starting-style')
+    })
+    await within(sheet).findByLabelText(new RegExp(`^${nameLabel}`))
+    expect(within(sheet).queryByRole('button', { name: 'Submit' })).not.toBeInTheDocument()
+    await ui.click(within(sheet).getByRole('button', { name: 'Edit' }))
+
+    await waitFor(() => expect(router.history.location.pathname).toBe(`/admin/modules/${recordId}/edit`))
+    expect(await within(sheet).findByRole('button', { name: 'Submit' })).toBeInTheDocument()
+    expect(within(sheet).queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
+  })
+})
+
 describe('EntityView — multi-reference child buttons', () => {
   beforeEach(async () => {
     await bootApp()
