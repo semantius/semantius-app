@@ -157,7 +157,6 @@ describe('EntityView — edit_mode', () => {
     expect(roles.table?.edit_mode || 'auto').toBe('auto')
     expect(roles.children?.length).toBeGreaterThan(0)
 
-    const ui = userEvent.setup()
     const { router } = renderInApp(
       <EntityView moduleId="admin" table_name="roles" recordId="" metadata={roles} />,
       { initialEntries: ['/admin/roles'], anyPath: true },
@@ -169,7 +168,9 @@ describe('EntityView — edit_mode', () => {
       expect(found).toBeTruthy()
       return found!
     })
-    await ui.click(link)
+    // Push the href through memory history. A real click follows the <a> in
+    // Chromium and unloads Vitest's iframe (Received URL: /admin/roles/:id/view).
+    router.history.push(link.getAttribute('href')!)
 
     await waitFor(() => expect(router.history.location.pathname).toMatch(/^\/admin\/roles\/[^/]+\/view$/))
     // The page, not an overlay: the record's child buttons are on it and no dialog opened.
@@ -189,14 +190,15 @@ describe('EntityView — edit_mode', () => {
       attachables: [{ entity_name: 'notes', singular_label: 'Note', plural_label: 'Notes' }],
     }
 
-    const ui = userEvent.setup()
     const { router } = renderInApp(
       <EntityView moduleId="admin" table_name="modules" recordId="" metadata={withAttachables} />,
       { initialEntries: ['/admin/modules'], anyPath: true },
     )
     const link = within(await findRow(fixture.module_name)).getByRole('link', { name: fixture.module_name })
     expect(link.getAttribute('href')).toMatch(/^\/admin\/modules\/[^/]+\/view$/)
-    await ui.click(link)
+    // Push the href through memory history. A real click follows the <a> in
+    // Chromium and unloads Vitest's iframe (Received URL: /admin/modules/:id/view).
+    router.history.push(link.getAttribute('href')!)
 
     await waitFor(() => expect(router.history.location.pathname).toMatch(/^\/admin\/modules\/[^/]+\/view$/))
     // The page, not an overlay: the attachables tab is on it and no dialog opened.
