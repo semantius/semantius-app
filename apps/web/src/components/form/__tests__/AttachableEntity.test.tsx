@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { DataFormPage } from '@/components/data-table-view/DataFormPage'
 import { bootApp, renderInApp } from '@/test/appHarness'
@@ -44,7 +44,8 @@ describe('AttachableEntity records', () => {
       expect(document.querySelector('[data-slot=attachable-skeleton]')).toBeNull()
     }, { timeout: 15_000 })
 
-    const panel = screen.getByRole('tabpanel')
+    const attachables = screen.getByRole('complementary', { name: 'Attachables' })
+    const panel = within(attachables).getByRole('tabpanel')
     const empty = screen.queryByText(`No ${first.plural_label} found`)
     const table = panel.querySelector('table')
     expect(empty || table).toBeTruthy()
@@ -87,7 +88,7 @@ describe('AttachableEntity records', () => {
       expect(
         document.querySelector('[data-slot=attachable-skeleton]') ||
           screen.queryByText(`No ${second.plural_label} found`) ||
-          screen.getByRole('tabpanel').querySelector('table'),
+          within(screen.getByRole('complementary', { name: 'Attachables' })).getByRole('tabpanel').querySelector('table'),
       ).toBeTruthy()
     })
     await waitFor(() => {

@@ -25,6 +25,7 @@ import { InputBoolean } from './InputBoolean'
 import { InputDate } from './InputDate'
 import { InputJson } from './InputJson'
 import { InputHtml } from './InputHtml'
+import { InputMarkdown } from './InputMarkdown'
 import { InputCode } from './InputCode'
 import { InputJsonata } from './InputJsonata'
 import { InputDateTime } from './InputDateTime'
@@ -139,9 +140,8 @@ export const controls: Record<FormatName, FormatEntry> = {
   // content. An untouched persisted object is not posted back.
   file: { control: InputFileMeta, width: 'm', gridColumn: true },
 
-  // Placeholder: markdown is in the catalog and still to be specified. It
-  // borrows the multiline entry so it can be edited and saved without loss.
-  markdown: { control: InputTextarea, width: 'w', gridColumn: true },
+  // GitHub-style editor: full row, too large for a grid cell.
+  markdown: { control: InputMarkdown, width: 'w', gridColumn: false },
 
   // Date and time. All three are typed columns that reject an empty string.
   // A date or a time is one short value, so it takes a quarter like a number

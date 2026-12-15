@@ -53,6 +53,7 @@ describe('ViewSkeleton', () => {
         // Skipped because the registry entry says `gridColumn: false`, which is
         // the same list the grid itself reads.
         notes: { type: 'string', format: 'html' },
+        bio: { type: 'string', format: 'markdown' },
       },
     }
 

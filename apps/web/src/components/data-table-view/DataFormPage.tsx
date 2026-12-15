@@ -1,14 +1,24 @@
+import type { ReactNode } from 'react'
 import { useSearch } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import { useTable } from '@/hooks/useTable'
+import { useAuth } from '@/hooks/useAuth'
 import { useCreateRecord, useUpdateRecord } from '@/hooks/useTableMutations'
 import { AttachablesPanel } from '@/components/form/AttachablesPanel'
-import { attachablesForForm } from '@/components/form/attachables'
-import { SchemaForm } from '@/components/form/SchemaForm'
+import { attachablesForForm, canonicalRecordRef, recordRef } from '@/components/form/attachables'
+import { MarkdownAttachmentsProvider, useMarkdownAttachments } from '@/components/form/MarkdownAttachmentsContext'
+import {
+  formatSavedHref,
+  markdownFieldNames,
+  removePendingFromFields,
+  rewritePendingInFields,
+} from '@/components/form/markdownAttachments'
+import { SchemaForm, type FormMode } from '@/components/form/SchemaForm'
 import { ApiErrorDisplay } from '@/components/ApiErrorDisplay'
 import { Loader2 } from 'lucide-react'
 import { useT } from '@/i18n'
-import { buildPostgRESTSelect } from '@/lib/apiClient'
+import { buildPostgRESTSelect, callRpc } from '@/lib/apiClient'
+import { fileMetaFromFile } from '@/lib/fileMeta'
 import type { EntityMetadata } from '@/types/metadata'
 
 interface DataFormPageProps {
@@ -96,49 +106,6 @@ export function DataFormPage({ schema, recordId, onClose, formMode, formId, onBe
     )
   }
 
-  // Handle form submission
-  const handleSubmit = async (value: Record<string, any>) => {
-    try {
-      const singularLabel = schema.table?.singular_label || t('Record')
-      const labelColumn = schema.table?.label_column
-      let created: Record<string, unknown> | undefined
-      if (recordId) {
-        // Update existing record
-        await updateRecord.mutateAsync({
-          ...value,
-          [idColumn]: recordId,
-        })
-      } else {
-        // Create new record
-        created = await createRecord.mutateAsync({
-          ...value,
-          ...createExtras,
-        }) as Record<string, unknown> | undefined
-        const labelValue = labelColumn && created ? String(created[labelColumn] || '') : ''
-        // Two sentences, not one with the name appended: where the name sits in
-        // "Customer Acme created" is a property of the language, not of a space.
-        toast.success(
-          labelValue
-            ? t('{label} {name} created', { label: singularLabel, name: labelValue })
-            : t('{label} created', { label: singularLabel }),
-        )
-      }
-      
-      // Refetch data if updating
-      if (recordId) {
-        await refetch()
-      }
-      
-      // Close the form
-      onClose?.(created)
-    } catch (error) {
-      console.error('Failed to save record:', error)
-      // Error is handled by the mutation hooks and displayed in the form.
-      // Re-throw so SchemaForm does not fire onAfterSubmit for a failed save.
-      throw error
-    }
-  }
-
   // Show loading state while fetching data
   if (recordId && isLoading) {
     return (
@@ -187,6 +154,168 @@ export function DataFormPage({ schema, recordId, onClose, formMode, formId, onBe
   ) : null
 
   const panelAttachables = attachablesForForm(resolvedFormMode, schema.attachables)
+
+  return (
+    <MarkdownAttachmentsProvider schema={schema}>
+      <DataFormFields
+        schema={schema}
+        tableName={tableName}
+        idColumn={idColumn}
+        recordId={recordId}
+        formId={formId}
+        onBeforeSubmit={onBeforeSubmit}
+        onAfterSubmit={onAfterSubmit}
+        onClose={onClose}
+        createExtras={createExtras}
+        resolvedFormMode={resolvedFormMode}
+        parentField={parentField}
+        effectiveInitialValue={effectiveInitialValue}
+        mutationError={mutationError}
+        panelAttachables={panelAttachables}
+        createRecord={createRecord}
+        updateRecord={updateRecord}
+        refetch={refetch}
+      />
+    </MarkdownAttachmentsProvider>
+  )
+}
+
+function DataFormFields({
+  schema,
+  tableName,
+  idColumn,
+  recordId,
+  formId,
+  onBeforeSubmit,
+  onAfterSubmit,
+  onClose,
+  createExtras,
+  resolvedFormMode,
+  parentField,
+  effectiveInitialValue,
+  mutationError,
+  panelAttachables,
+  createRecord,
+  updateRecord,
+  refetch,
+}: {
+  schema: EntityMetadata
+  tableName: string
+  idColumn: string
+  recordId?: string | null
+  formId?: string
+  onBeforeSubmit?: (submitter: Element | null) => void
+  onAfterSubmit?: () => void
+  onClose?: (created?: Record<string, unknown>) => void
+  createExtras?: Record<string, unknown>
+  resolvedFormMode: FormMode
+  parentField?: string
+  effectiveInitialValue: Record<string, unknown>
+  mutationError: ReactNode
+  panelAttachables: ReturnType<typeof attachablesForForm>
+  createRecord: ReturnType<typeof useCreateRecord>
+  updateRecord: ReturnType<typeof useUpdateRecord>
+  refetch: () => void | Promise<unknown>
+}) {
+  const t = useT()
+  const { token } = useAuth()
+  const attachments = useMarkdownAttachments()
+  const createAttachable = useCreateRecord(attachments.target?.entityName ?? '')
+
+  const handleSubmit = async (value: Record<string, any>) => {
+    try {
+      const singularLabel = schema.table?.singular_label || t('Record')
+      const labelColumn = schema.table?.label_column
+      let created: Record<string, unknown> | undefined
+
+      const flushUploads = async (
+        current: Record<string, unknown>,
+        parentId: string,
+      ): Promise<Record<string, unknown>> => {
+        const target = attachments.target
+        const pending = attachments.pending
+        const fields = markdownFieldNames(schema)
+        if (!target || pending.length === 0 || !token) return current
+
+        const raw = recordRef(tableName, parentId)
+        let attachedTo = raw
+        try {
+          const canonical = canonicalRecordRef(
+            await callRpc('record_ref_canonical', { p_ref: raw }, token),
+          )
+          if (canonical) attachedTo = canonical
+        } catch {
+          // The raw ref is accepted when the RPC is unavailable.
+        }
+
+        let next = { ...current }
+        for (const item of pending) {
+          try {
+            const bytes = new Uint8Array(await item.file.arrayBuffer())
+            const body: Record<string, unknown> = {
+              attached_to: attachedTo,
+              [target.fileField]: fileMetaFromFile(item.file, bytes),
+            }
+            if (target.labelColumn) body[target.labelColumn] = item.name
+            const uploaded = await createAttachable.mutateAsync(body) as Record<string, unknown>
+            const savedId = uploaded?.[target.idColumn]
+            if (savedId == null) throw new Error('missing id')
+            const savedHref = formatSavedHref(target.entityName, String(savedId), target.fileField)
+            next = rewritePendingInFields(next, fields, item.id, savedHref)
+          } catch {
+            toast.error(t('The file {name} could not be uploaded', { name: item.name }))
+            next = removePendingFromFields(next, fields, item.id)
+          }
+        }
+        attachments.clearPending()
+        return next
+      }
+
+      if (recordId) {
+        const flushed = await flushUploads(value, recordId)
+        await updateRecord.mutateAsync({
+          ...flushed,
+          [idColumn]: recordId,
+        })
+      } else {
+        created = await createRecord.mutateAsync({
+          ...value,
+          ...createExtras,
+        }) as Record<string, unknown> | undefined
+        const newId = created?.[idColumn]
+        if (attachments.pending.length > 0 && newId != null) {
+          const flushed = await flushUploads(value, String(newId))
+          const markdownPatch: Record<string, unknown> = {}
+          for (const name of markdownFieldNames(schema)) {
+            markdownPatch[name] = flushed[name]
+          }
+          await updateRecord.mutateAsync({
+            ...markdownPatch,
+            [idColumn]: newId,
+          })
+        }
+        const labelValue = labelColumn && created ? String(created[labelColumn] || '') : ''
+        // Two sentences, not one with the name appended: where the name sits in
+        // "Customer Acme created" is a property of the language, not of a space.
+        toast.success(
+          labelValue
+            ? t('{label} {name} created', { label: singularLabel, name: labelValue })
+            : t('{label} created', { label: singularLabel }),
+        )
+      }
+
+      if (recordId) {
+        await refetch()
+      }
+
+      onClose?.(created)
+    } catch (error) {
+      console.error('Failed to save record:', error)
+      // Error is handled by the mutation hooks and displayed in the form.
+      // Re-throw so SchemaForm does not fire onAfterSubmit for a failed save.
+      throw error
+    }
+  }
 
   return (
     <SchemaForm

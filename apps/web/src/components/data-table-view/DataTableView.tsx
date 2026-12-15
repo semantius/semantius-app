@@ -840,8 +840,8 @@ export function DataTableView({
 
       // Rich-text and structured-data fields are too large to be useful in a
       // grid cell. Which ones those are is `gridColumn` on the registry entry,
-      // so the grid and the skeleton below it cannot disagree. (`markdown` used
-      // to be listed here and is not a catalog format at all.)
+      // so the grid and the skeleton below it cannot disagree. Markdown is a
+      // catalog format and is hidden here the same way html is.
       if (resolveControl({ format: property.format })?.gridColumn === false) continue
 
       const variant = getFilterVariant(property)

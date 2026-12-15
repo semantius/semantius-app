@@ -140,6 +140,8 @@ function emitLanguageFiles(): PluginOption {
 // needs a document. Three `.ts` tests do too, and are named individually.
 const BROWSER_TESTS = [
   'src/**/*.test.tsx',
+  // Markdown toolbar helpers drive a real textarea (execCommand / selection).
+  'src/components/ui-ext/markdown-editor/markdown-styles.test.ts',
   // `hideAppLoader()` walks a real element and waits on a real `transitionend`.
   'src/lib/appLoader.test.ts',
   // `initConfig()`'s secure-context gate reads `window.isSecureContext`, and
@@ -242,6 +244,12 @@ export default defineConfig(({ mode }) => ({
       // Reached through the icon picker popover (InputIcon). A cold cache would
       // otherwise discover it mid-run the first time a form test opens the picker.
       '@tanstack/react-virtual',
+      // Reached only through the lazy markdown-editor chunk. A cold cache
+      // otherwise discovers them mid-run the first time a markdown field
+      // mounts, re-optimizes, and reloads the Vitest browser page.
+      'react-markdown',
+      'remark-gfm',
+      '@base-ui/react/toolbar',
     ],
   },
   test: {
