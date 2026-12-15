@@ -428,7 +428,7 @@ export function MarkdownEditor({
       >
         <div
           data-slot="markdown-editor-header"
-          className="flex flex-wrap items-center gap-x-1 border-b border-border px-1"
+          className="flex flex-wrap items-center gap-x-1 border-b border-input-border bg-muted/50 px-1"
         >
           <TabsList variant="line" className="h-9 shrink-0 bg-transparent p-0">
             <TabsTrigger value={WRITE} className="px-3">
@@ -491,7 +491,7 @@ export function MarkdownEditor({
           {showAttach ? (
             <button
               type="button"
-              className="flex items-center gap-1.5 border-t border-dashed border-border px-3 py-2 text-left text-xs text-muted-foreground hover:bg-muted/40"
+              className="flex items-center gap-1.5 border-t border-dashed border-input-border px-3 py-2 text-left text-xs text-muted-foreground hover:bg-muted/40"
               onPointerDown={(event) => event.preventDefault()}
               onClick={() => {
                 rememberSelection()

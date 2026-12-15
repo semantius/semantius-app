@@ -218,6 +218,9 @@ describe('InputMarkdown', () => {
     expect(header).toContainElement(screen.getByRole('tab', { name: 'Preview' }))
     expect(header).toContainElement(screen.getByRole('button', { name: 'Bold' }))
     expect(header).toHaveClass('flex')
+    // Form-control hairline, not --border: that token is too light on bg-input
+    // and the toolbar would sit on the writing surface with no visible split.
+    expect(header).toHaveClass('border-b', 'border-input-border')
   })
 
   it('toggles Preview with Mod+Shift+P and returns focus to Write', async () => {
