@@ -6,6 +6,7 @@ import {
   formatPendingHref,
   formatSavedHref,
   parseAttachmentHref,
+  placeMarkdownFileSnippet,
   pickMarkdownAttachable,
   qualifyAttachable,
   removePendingFromFields,
@@ -78,6 +79,40 @@ describe('attachment hrefs', () => {
     )
     expect(formatMarkdownFileSnippet('notes.pdf', 'attachment:pending/1', false)).toBe(
       '[notes.pdf](attachment:pending/1)',
+    )
+  })
+
+  it('places a file snippet at the cursor on a blank line, otherwise on the next blank line', () => {
+    const snippet = '![dot.png](attachment:pending/1)'
+
+    const empty = placeMarkdownFileSnippet('', 0, snippet)
+    expect(''.slice(0, empty.insertAt) + empty.text + ''.slice(empty.insertAt)).toBe(`${snippet}\n`)
+
+    const atEnd = placeMarkdownFileSnippet('hello', 5, snippet)
+    expect('hello'.slice(0, atEnd.insertAt) + atEnd.text + 'hello'.slice(atEnd.insertAt)).toBe(
+      `hello\n${snippet}\n`,
+    )
+
+    const midLine = placeMarkdownFileSnippet('hello world', 5, snippet)
+    expect(
+      'hello world'.slice(0, midLine.insertAt) + midLine.text + 'hello world'.slice(midLine.insertAt),
+    ).toBe(`hello world\n${snippet}\n`)
+
+    const nextBlank = placeMarkdownFileSnippet('hello\n\nworld', 2, snippet)
+    expect(
+      'hello\n\nworld'.slice(0, nextBlank.insertAt) +
+        nextBlank.text +
+        'hello\n\nworld'.slice(nextBlank.insertAt),
+    ).toBe(`hello\n${snippet}\nworld`)
+
+    const nextBusy = placeMarkdownFileSnippet('hello\nworld', 2, snippet)
+    expect(
+      'hello\nworld'.slice(0, nextBusy.insertAt) + nextBusy.text + 'hello\nworld'.slice(nextBusy.insertAt),
+    ).toBe(`hello\n${snippet}\nworld`)
+
+    const blankLine = placeMarkdownFileSnippet('hello\n', 6, snippet)
+    expect('hello\n'.slice(0, blankLine.insertAt) + blankLine.text + 'hello\n'.slice(blankLine.insertAt)).toBe(
+      `hello\n${snippet}\n`,
     )
   })
 

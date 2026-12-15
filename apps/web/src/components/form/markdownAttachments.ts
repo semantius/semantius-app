@@ -57,6 +57,37 @@ export function formatMarkdownFileSnippet(name: string, href: string, image: boo
   return image ? `![${safe}](${href})` : `[${safe}](${href})`
 }
 
+/**
+ * Insert a file snippet at the cursor when the current line is blank,
+ * otherwise on the next blank line (after the current line, creating one
+ * at the end of the text when there is no following line).
+ */
+export function placeMarkdownFileSnippet(
+  value: string,
+  cursor: number,
+  snippet: string,
+): { insertAt: number; text: string; caret: number } {
+  const pos = Math.max(0, Math.min(cursor, value.length))
+  const lineStart = value.lastIndexOf('\n', pos - 1) + 1
+  const nlAfter = value.indexOf('\n', pos)
+  const lineEnd = nlAfter === -1 ? value.length : nlAfter
+  const lineBlank = value.slice(lineStart, lineEnd).trim() === ''
+
+  let insertAt: number
+  if (lineBlank) {
+    insertAt = pos
+  } else if (nlAfter === -1) {
+    insertAt = value.length
+  } else {
+    insertAt = nlAfter + 1
+  }
+
+  const prefix = insertAt > 0 && value.charAt(insertAt - 1) !== '\n' ? '\n' : ''
+  const suffix = insertAt < value.length && value.charAt(insertAt) === '\n' ? '' : '\n'
+  const text = `${prefix}${snippet}${suffix}`
+  return { insertAt, text, caret: insertAt + text.length }
+}
+
 export function parseAttachmentHref(href: string | undefined | null): AttachmentRef | null {
   if (!href || !href.startsWith(ATTACHMENT_SCHEME)) return null
   const path = href.slice(ATTACHMENT_SCHEME.length)

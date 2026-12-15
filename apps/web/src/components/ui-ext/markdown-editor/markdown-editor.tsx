@@ -9,6 +9,7 @@ import {
   List,
   ListOrdered,
   ListTodo,
+  Paperclip,
   Quote,
   Undo2,
 } from 'lucide-react'
@@ -22,6 +23,7 @@ import { useMarkdownAttachments } from '@/components/form/MarkdownAttachmentsCon
 import {
   formatMarkdownFileSnippet,
   formatPendingHref,
+  placeMarkdownFileSnippet,
 } from '@/components/form/markdownAttachments'
 import { MAX_FILE_BYTES } from '@/lib/fileEncoding'
 import { formatByteSize } from '@/lib/number-format'
@@ -161,9 +163,16 @@ export function MarkdownEditor({
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const rootRef = useRef<HTMLDivElement>(null)
+  const selectionRef = useRef({ start: 0, end: 0 })
   const [tab, setTab] = useState(WRITE)
   const [dragging, setDragging] = useState(false)
   const dragDepth = useRef(0)
+
+  const rememberSelection = () => {
+    const textarea = textareaRef.current
+    if (!textarea) return
+    selectionRef.current = { start: textarea.selectionStart, end: textarea.selectionEnd }
+  }
 
   const togglePreview = useCallback(() => {
     setTab((current) => {
@@ -220,6 +229,8 @@ export function MarkdownEditor({
     const textarea = textareaRef.current
     if (!textarea || !attachments.target || disabled || readOnly) return
     const files = Array.from(list)
+    textarea.focus()
+    textarea.setSelectionRange(selectionRef.current.start, selectionRef.current.end)
     for (const file of files) {
       try {
         const prepared = await prepareMarkdownFile(file)
@@ -231,14 +242,14 @@ export function MarkdownEditor({
           href,
           prepared.type.startsWith('image/'),
         )
-        const prefix = textarea.value && !textarea.value.endsWith('\n') ? '\n' : ''
-        const text = `${prefix}${snippet}\n`
-        textarea.focus()
+        const placed = placeMarkdownFileSnippet(textarea.value, textarea.selectionStart, snippet)
+        textarea.setSelectionRange(placed.insertAt, placed.insertAt)
         insertText(textarea, {
-          text,
-          selectionStart: textarea.selectionStart + text.length,
-          selectionEnd: textarea.selectionStart + text.length,
+          text: placed.text,
+          selectionStart: placed.caret,
+          selectionEnd: placed.caret,
         })
+        selectionRef.current = { start: placed.caret, end: placed.caret }
         onChange(textarea.value)
       } catch (error) {
         const reason = error instanceof Error ? error.message : 'too-large'
@@ -293,6 +304,7 @@ export function MarkdownEditor({
 
   const onPaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
     const textarea = event.currentTarget
+    rememberSelection()
     const text = event.clipboardData.getData('text/plain')
     const files = event.clipboardData.files
     const start = textarea.selectionStart
@@ -355,7 +367,10 @@ export function MarkdownEditor({
               type="button"
               aria-label={label}
               disabled={disabled || readOnly}
-              className={cn(buttonVariants({ variant: 'ghost', size: 'icon-sm' }))}
+              className={cn(
+                buttonVariants({ variant: 'ghost', size: 'icon-sm' }),
+                'rounded-md text-muted-foreground hover:bg-accent hover:text-foreground',
+              )}
               onPointerDown={(event) => event.preventDefault()}
               onClick={() => {
                 if (style === 'undo') undo()
@@ -411,16 +426,21 @@ export function MarkdownEditor({
         }}
         className="gap-0"
       >
-        <div className="flex flex-wrap items-center gap-2 px-2 pt-2">
-          <TabsList>
-            <TabsTrigger value={WRITE}>{t('Write')}</TabsTrigger>
-            <TabsTrigger value={PREVIEW}>{t('Preview')}</TabsTrigger>
+        <div
+          data-slot="markdown-editor-header"
+          className="flex flex-wrap items-center gap-x-1 border-b border-border px-1"
+        >
+          <TabsList variant="line" className="h-9 shrink-0 bg-transparent p-0">
+            <TabsTrigger value={WRITE} className="px-3">
+              {t('Write')}
+            </TabsTrigger>
+            <TabsTrigger value={PREVIEW} className="px-3">
+              {t('Preview')}
+            </TabsTrigger>
           </TabsList>
-        </div>
-        <TabsContent value={WRITE} className="flex flex-col">
           <Toolbar.Root
             aria-label={t('Markdown formatting')}
-            className="flex flex-wrap items-center gap-0.5 px-1 py-1"
+            className="ml-auto flex flex-wrap items-center gap-0.5 py-0.5"
           >
             <Toolbar.Group className="flex flex-wrap items-center">
               {toolButton(t('Heading'), 'header-3', <Heading />, undefined)}
@@ -441,12 +461,23 @@ export function MarkdownEditor({
               {toolButton(t('Undo'), 'undo', <Undo2 />, undefined)}
             </Toolbar.Group>
           </Toolbar.Root>
+        </div>
+        <TabsContent value={WRITE} className="flex flex-col">
           <Textarea
             ref={textareaRef}
             id={id}
             value={value}
-            onChange={(event) => onChange(event.target.value)}
-            onBlur={onBlur}
+            onChange={(event) => {
+              rememberSelection()
+              onChange(event.target.value)
+            }}
+            onSelect={rememberSelection}
+            onClick={rememberSelection}
+            onKeyUp={rememberSelection}
+            onBlur={() => {
+              rememberSelection()
+              onBlur?.()
+            }}
             onKeyDown={onKeyDown}
             onPaste={onPaste}
             disabled={disabled}
@@ -460,9 +491,14 @@ export function MarkdownEditor({
           {showAttach ? (
             <button
               type="button"
-              className="border-t border-dashed border-border px-3 py-2 text-left text-xs text-muted-foreground hover:bg-muted/40"
-              onClick={() => fileInputRef.current?.click()}
+              className="flex items-center gap-1.5 border-t border-dashed border-border px-3 py-2 text-left text-xs text-muted-foreground hover:bg-muted/40"
+              onPointerDown={(event) => event.preventDefault()}
+              onClick={() => {
+                rememberSelection()
+                fileInputRef.current?.click()
+              }}
             >
+              <Paperclip className="size-3.5 shrink-0" aria-hidden="true" />
               {t('Paste, drop, or click to add files')}
             </button>
           ) : null}

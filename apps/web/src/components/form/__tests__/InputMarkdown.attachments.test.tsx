@@ -98,19 +98,26 @@ describe('markdown attachments against customers', () => {
       anyPath: true,
     })
 
-    const notes = await screen.findByRole('textbox', { name: notesTitle(customers) })
+    const notes = (await screen.findByRole('textbox', { name: notesTitle(customers) })) as HTMLTextAreaElement
     await user.type(screen.getByRole('textbox', { name: new RegExp(fieldTitle(customers, 'customer_id')) }), id)
     await user.type(
       screen.getByRole('textbox', { name: new RegExp(fieldTitle(customers, 'company_name')) }),
       `Markdown ${id}`,
     )
 
-    expect(await screen.findByText('Paste, drop, or click to add files')).toBeInTheDocument()
+    const attach = await screen.findByRole('button', { name: 'Paste, drop, or click to add files' })
+    expect(attach.querySelector('svg')).toBeTruthy()
     const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement
     expect(fileInput).toBeTruthy()
+    await user.click(notes)
+    await user.keyboard('hello world')
+    notes.setSelectionRange(5, 5)
+    notes.dispatchEvent(new Event('select', { bubbles: true }))
     await user.upload(fileInput, tinyPng())
     await waitFor(() => {
-      expect((notes as HTMLTextAreaElement).value).toContain('attachment:pending/')
+      const value = (notes as HTMLTextAreaElement).value
+      expect(value).toContain('attachment:pending/')
+      expect(value.startsWith('hello world\n![')).toBe(true)
     })
 
     await user.click(screen.getByRole('button', { name: 'Submit' }))

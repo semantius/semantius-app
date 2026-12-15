@@ -189,12 +189,14 @@ describe('InputMarkdown', () => {
   })
 
   it('renders the markdown view in view mode', async () => {
-    renderControl(<InputMarkdown name="notes" label="Notes" inputMode="readonly" />, {
+    renderControl(<InputMarkdown name="notes" label="Notes" />, {
       formMode: 'view',
       defaultValues: { notes: '# Hello' },
     })
     expect(await screen.findByRole('heading', { name: 'Hello' })).toBeInTheDocument()
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: 'Write' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: 'Preview' })).not.toBeInTheDocument()
   })
 
   it('renders only a hidden input when hidden', () => {
@@ -205,6 +207,17 @@ describe('InputMarkdown', () => {
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
     const hidden = container.querySelector('input[type="hidden"]') as HTMLInputElement
     expect(hidden?.value).toBe('secret')
+  })
+
+  it('puts Write, Preview and the toolbar on one header row', async () => {
+    renderControl(<InputMarkdown name="notes" label="Notes" />)
+    await findEditor('Notes')
+    const header = document.querySelector('[data-slot="markdown-editor-header"]')
+    expect(header).toBeTruthy()
+    expect(header).toContainElement(screen.getByRole('tab', { name: 'Write' }))
+    expect(header).toContainElement(screen.getByRole('tab', { name: 'Preview' }))
+    expect(header).toContainElement(screen.getByRole('button', { name: 'Bold' }))
+    expect(header).toHaveClass('flex')
   })
 
   it('toggles Preview with Mod+Shift+P and returns focus to Write', async () => {
