@@ -113,6 +113,7 @@
     "Edit customer {id}": "Kunde {id} bearbeiten",
     "Edit in Modal": "Im Dialog bearbeiten",
     "Edit in Sidebar": "In der Seitenleiste bearbeiten",
+    "Edit {label}": "{label} bearbeiten",
     "Email Address": "E-Mail-Adresse",
     "English is the source language. An entry saved here overrides the wording for this tenant.": "Englisch ist die Ausgangssprache. Ein hier gespeicherter Eintrag überschreibt die Formulierung für diesen Mandanten.",
     "English is the source language. Switch to the language you are translating.": "Englisch ist die Ausgangssprache. Wechseln Sie zu der Sprache, die Sie übersetzen.",

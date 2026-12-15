@@ -47,7 +47,7 @@ export interface MarkdownEditorProps {
   readOnly?: boolean
   /** Render HTML only — no Write/Preview chrome. Used when the field cannot be edited. */
   previewOnly?: boolean
-  /** Selected tab on first paint. Create defaults to Write; opening an existing record defaults to Preview. */
+  /** Selected tab on first paint. Write unless the caller asks for Preview. */
   defaultTab?: typeof WRITE | typeof PREVIEW
   'aria-labelledby'?: string
   'aria-describedby'?: string
