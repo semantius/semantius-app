@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { InputMarkdown } from '../InputMarkdown'
+import { InputText } from '../InputText'
 import { FormHarness, renderControl } from './harness'
 import { SidebarProvider, useSidebar } from '@/components/ui/sidebar'
 
@@ -186,6 +187,28 @@ describe('InputMarkdown', () => {
     await user.click(screen.getByRole('tab', { name: 'Preview' }))
     await screen.findByText('xss')
     expect(container.querySelector('a[href^="javascript"]')).toBeNull()
+  })
+
+  it('renders markdown at the same font size as other fields', async () => {
+    renderControl(
+      <div>
+        <InputText name="company" label="Company" />
+        <InputMarkdown name="notes" label="Notes" />
+      </div>,
+      {
+        formMode: 'edit',
+        defaultValues: { company: 'Alfreds Futterkiste', notes: 'A short note.' },
+      },
+    )
+    expect(await screen.findByText('A short note.')).toBeInTheDocument()
+    const markdown = document.querySelector('[data-slot="markdown-view"]') as HTMLElement
+    const input = document.querySelector('[data-slot="input"]') as HTMLElement
+    expect(markdown).toBeTruthy()
+    expect(input).toBeTruthy()
+    // Same utilities as ui/input and ui/textarea: 16px on a phone (iOS does
+    // not zoom a focused field at 16px) and 14px from the md breakpoint.
+    expect(markdown).toHaveClass('text-base', 'md:text-sm')
+    expect(getComputedStyle(markdown).fontSize).toBe(getComputedStyle(input).fontSize)
   })
 
   it('renders the markdown view in view mode', async () => {

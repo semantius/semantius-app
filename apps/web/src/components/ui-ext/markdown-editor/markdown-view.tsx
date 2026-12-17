@@ -223,7 +223,9 @@ export function MarkdownView({
       data-slot="markdown-view"
       aria-labelledby={labelledBy}
       aria-describedby={describedBy}
-      className={cn('max-w-none text-sm leading-relaxed text-foreground', className)}
+      // Match ui/input and ui/textarea so rendered markdown is the same size as
+      // other field values, not the smaller text-sm of labels.
+      className={cn('max-w-none text-base leading-relaxed text-foreground md:text-sm', className)}
     >
       <Markdown
         remarkPlugins={[remarkGfm]}
