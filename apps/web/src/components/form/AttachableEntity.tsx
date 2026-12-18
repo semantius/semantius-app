@@ -15,6 +15,7 @@ import { useRpc } from '@/hooks/useRpc'
 import { useCanEditEntity } from '@/hooks/useUserPermissions'
 import { useT } from '@/i18n'
 import type { Attachable, EntityMetadata } from '@/types/metadata'
+import { CommentsThread } from './CommentsThread'
 import { attachableAttachedToFilter, attachableLinksEmbed } from './attachables'
 
 const DataFormPage = lazy(() =>
@@ -91,6 +92,18 @@ export function AttachableEntity({
     )
   } else if (!schema?.table) {
     body = <AttachableSkeleton />
+  } else if (attachable.entity_name === 'comments') {
+    // Standalone `/admin/comments` stays on EntityView's grid. This panel is
+    // the embedded attachable tab, which EntityView overrides never reach.
+    body = (
+      <CommentsThread
+        schema={schema}
+        parentRef={parentRef}
+        canEdit={canEdit}
+        emptyIcon={emptyIcon}
+        emptyMessage={emptyMessage}
+      />
+    )
   } else {
     body = (
       <DataTableView
@@ -109,9 +122,11 @@ export function AttachableEntity({
     )
   }
 
+  const showAdd = canEdit && parentRef && schema && attachable.entity_name !== 'comments'
+
   return (
     <div data-slot="attachable-entity" className="flex flex-col gap-2">
-      {canEdit && parentRef && schema ? (
+      {showAdd ? (
         <div className="flex shrink-0 justify-end">
           <Button type="button" size="sm" onClick={() => setForm({ mode: 'create' })}>
             <Plus data-icon="inline-start" />
