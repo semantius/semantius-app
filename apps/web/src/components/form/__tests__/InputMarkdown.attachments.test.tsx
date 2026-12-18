@@ -1,14 +1,24 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { DataFormPage } from '@/components/data-table-view/DataFormPage'
 import { bootApp, renderInApp } from '@/test/appHarness'
-import { db } from '@/test/moduleFixture'
+import {
+  TABLE_PREFIX,
+  db,
+  deleteVitestModules,
+  moduleFixture,
+} from '@/test/moduleFixture'
+import { disableCollector } from '@/i18n/missing'
 import { testToken } from '@/test/session'
 import { callRpc } from '@/lib/apiClient'
+import { getConfig } from '@/lib/config'
 import { MAX_FILE_BYTES } from '@/lib/fileEncoding'
 import { prepareMarkdownFile } from '@/components/ui-ext/markdown-editor/markdown-editor'
 import type { EntityMetadata, JsonSchemaProperty } from '@/types/metadata'
+
+const FILE = 'InputMarkdown.attachments.test.tsx'
+const REFRESH_TIMEOUT_MS = 60_000
 
 const TINY_PNG = Uint8Array.from(
   atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='),
@@ -19,30 +29,27 @@ function tinyPng(name = 'dot.png') {
   return new File([TINY_PNG], name, { type: 'image/png' })
 }
 
-function customerId() {
-  return `M${crypto.randomUUID().replace(/-/g, '').slice(0, 4).toUpperCase()}`
+function markdownTitle(schema: EntityMetadata, field: string) {
+  return (schema.properties?.[field] as JsonSchemaProperty | undefined)?.title || field
 }
 
-const created: Array<{ code: string; pk: string; idColumn: string }> = []
-
-async function cleanupCustomers() {
-  const rows = created.splice(0)
-  await Promise.all(
-    rows.map(async (row) => {
-      await db(`/files?attached_to=eq.${encodeURIComponent(`customers:${row.pk}`)}`, { method: 'DELETE' })
-      await db(`/files?attached_to=eq.${encodeURIComponent(`customers:${row.code}`)}`, { method: 'DELETE' })
-      await db(`/customers?${row.idColumn}=eq.${encodeURIComponent(row.pk)}`, { method: 'DELETE' })
-    }),
-  )
-}
-
-function notesTitle(schema: EntityMetadata) {
-  const notes = schema.properties?.notes as JsonSchemaProperty | undefined
-  return notes?.title || 'Notes'
-}
-
-function fieldTitle(schema: EntityMetadata, key: string) {
-  return (schema.properties?.[key] as JsonSchemaProperty | undefined)?.title || key
+async function waitForTable(table: string) {
+  const tenant = getConfig().tenantName
+  const refresh = () =>
+    fetch(`https://${tenant}.semantius.cloud/refresh-schema-cache`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${testToken()}`, 'Content-Type': 'application/json' },
+      body: '{}',
+    })
+  await refresh()
+  const deadline = Date.now() + REFRESH_TIMEOUT_MS
+  for (;;) {
+    const probe = await db(`/${table}?limit=1`)
+    if (probe.ok) return
+    if (Date.now() > deadline) throw new Error(`${table} never appeared in the schema cache`)
+    await new Promise((resolve) => setTimeout(resolve, 2000))
+    await refresh()
+  }
 }
 
 async function noisyJpegOverLimit(): Promise<File> {
@@ -75,35 +82,105 @@ async function noisyJpegOverLimit(): Promise<File> {
   return file
 }
 
-describe('markdown attachments against customers', () => {
-  let customers: EntityMetadata
+describe('prepareMarkdownFile', () => {
+  it('shrinks an oversize image below the limit and rejects an oversize non-image', async () => {
+    const image = await noisyJpegOverLimit()
+    expect(image.size).toBeGreaterThan(MAX_FILE_BYTES)
+    const shrunk = await prepareMarkdownFile(image)
+    expect(shrunk.size).toBeLessThanOrEqual(MAX_FILE_BYTES)
+    expect(shrunk.type).toBe('image/jpeg')
+
+    const pdf = new File([new Uint8Array(MAX_FILE_BYTES + 1)], 'notes.pdf', { type: 'application/pdf' })
+    await expect(prepareMarkdownFile(pdf)).rejects.toThrow('too-large')
+  })
+})
+
+/**
+ * Northwind `customers` no longer has a markdown column. The attach-from-markdown
+ * contract still needs a host that has both a markdown field and a files
+ * attachable, so this file builds a managed fixture entity for that pairing.
+ */
+describe('markdown attachments against a files-attachable host', () => {
+  let host: EntityMetadata
+  let tableName: string
+  const created: string[] = []
+
+  beforeAll(async () => {
+    await bootApp()
+    disableCollector()
+    const fixture = moduleFixture(FILE)
+    tableName = `${TABLE_PREFIX}md_${crypto.randomUUID().slice(0, 8)}`
+    const modRes = await db('/modules', {
+      method: 'POST',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify(fixture),
+    })
+    expect(modRes.ok, await modRes.clone().text()).toBe(true)
+    const [mod] = (await modRes.json()) as Array<{ id: number }>
+    const entRes = await db('/entities', {
+      method: 'POST',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify({
+        table_name: tableName,
+        singular: 'mdhost',
+        plural: 'mdhosts',
+        singular_label: 'Markdown host',
+        plural_label: 'Markdown hosts',
+        module_id: mod.id,
+        id_column: 'id',
+        label_column: 'name',
+        managed: true,
+      }),
+    })
+    expect(entRes.ok, await entRes.clone().text()).toBe(true)
+    const notesRes = await db('/fields', {
+      method: 'POST',
+      body: JSON.stringify({
+        table_name: tableName,
+        field_name: 'notes',
+        title: 'Notes',
+        format: 'markdown',
+        input_type: 'default',
+      }),
+    })
+    expect(notesRes.ok, await notesRes.clone().text()).toBe(true)
+    const linkRes = await db('/entity_attachables', {
+      method: 'POST',
+      body: JSON.stringify({ target: tableName, attachable: 'files' }),
+    })
+    expect(linkRes.ok, await linkRes.clone().text()).toBe(true)
+    await waitForTable(tableName)
+  }, 120_000)
 
   beforeEach(async () => {
     await bootApp()
-    customers = await callRpc<EntityMetadata>('get_schema', { p_table_name: 'customers' }, testToken())
-    expect(customers.properties?.notes).toMatchObject({ format: 'markdown' })
+    disableCollector()
+    host = await callRpc<EntityMetadata>('get_schema', { p_table_name: tableName }, testToken())
+    expect(host.properties?.notes).toMatchObject({ format: 'markdown' })
+    expect(host.attachables?.some((item) => item.entity_name === 'files')).toBe(true)
   })
 
-  afterEach(async () => {
-    await cleanupCustomers()
-  })
+  afterAll(async () => {
+    await Promise.all(
+      created.map(async (id) => {
+        await db(`/files?attached_to=eq.${encodeURIComponent(`${tableName}:${id}`)}`, { method: 'DELETE' })
+      }),
+    )
+    await deleteVitestModules()
+  }, 60_000)
 
-  it('creates a customer with a queued image as an attachable file row', async () => {
+  it('creates a record with a queued image as an attachable file row', async () => {
     const user = userEvent.setup()
-    const id = customerId()
-    const idColumn = customers.table?.id_column || 'id'
+    const idColumn = host.table?.id_column || 'id'
+    const notesLabel = markdownTitle(host, 'notes')
 
-    renderInApp(<DataFormPage schema={customers} formMode="create" />, {
-      initialEntries: ['/nwind/customers/new'],
+    renderInApp(<DataFormPage schema={host} formMode="create" />, {
+      initialEntries: [`/admin/${tableName}/new`],
       anyPath: true,
     })
 
-    const notes = (await screen.findByRole('textbox', { name: notesTitle(customers) })) as HTMLTextAreaElement
-    await user.type(screen.getByRole('textbox', { name: new RegExp(fieldTitle(customers, 'customer_id')) }), id)
-    await user.type(
-      screen.getByRole('textbox', { name: new RegExp(fieldTitle(customers, 'company_name')) }),
-      `Markdown ${id}`,
-    )
+    const notes = (await screen.findByRole('textbox', { name: notesLabel })) as HTMLTextAreaElement
+    await user.type(screen.getByRole('textbox', { name: new RegExp(markdownTitle(host, 'name')) }), `Markdown ${tableName}`)
 
     const attach = await screen.findByRole('button', { name: 'Paste, drop, or click to add files' })
     expect(attach.querySelector('svg')).toBeTruthy()
@@ -115,7 +192,7 @@ describe('markdown attachments against customers', () => {
     notes.dispatchEvent(new Event('select', { bubbles: true }))
     await user.upload(fileInput, tinyPng())
     await waitFor(() => {
-      const value = (notes as HTMLTextAreaElement).value
+      const value = notes.value
       expect(value).toContain('attachment:pending/')
       expect(value.startsWith('hello world\n![')).toBe(true)
     })
@@ -123,41 +200,41 @@ describe('markdown attachments against customers', () => {
     await user.click(screen.getByRole('button', { name: 'Submit' }))
 
     await waitFor(async () => {
-      const res = await db(`/customers?customer_id=eq.${encodeURIComponent(id)}&select=${idColumn},notes`)
+      const res = await db(`/${tableName}?select=${idColumn},notes&limit=1&order=${idColumn}.desc`)
       expect(res.ok).toBe(true)
       const rows = (await res.json()) as Array<Record<string, unknown>>
       expect(rows[0]?.notes).toMatch(/attachment:files\/[^/]+\/content/)
-      created.push({ code: id, pk: String(rows[0][idColumn]), idColumn })
+      created.push(String(rows[0][idColumn]))
     })
 
-    const pk = created[created.length - 1]?.pk
-    const filesRes = await db(`/files?attached_to=eq.${encodeURIComponent(`customers:${pk}`)}`)
+    const pk = created[created.length - 1]
+    const filesRes = await db(`/files?attached_to=eq.${encodeURIComponent(`${tableName}:${pk}`)}`)
     expect(filesRes.ok).toBe(true)
     const files = (await filesRes.json()) as unknown[]
     expect(files.length).toBeGreaterThan(0)
   })
 
-  it('edits with a queued file using a single PATCH of the customer', async () => {
+  it('edits with a queued file using a single PATCH of the host record', async () => {
     const user = userEvent.setup()
-    const id = customerId()
-    const idColumn = customers.table?.id_column || 'id'
-    const posted = await db('/customers', {
+    const idColumn = host.table?.id_column || 'id'
+    const posted = await db(`/${tableName}`, {
       method: 'POST',
-      body: JSON.stringify({ customer_id: id, company_name: `Markdown ${id}` }),
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify({ name: `Markdown edit ${tableName}` }),
     })
-    expect(posted.ok).toBe(true)
+    expect(posted.ok, await posted.clone().text()).toBe(true)
     const postedBody = (await posted.json()) as Array<Record<string, unknown>> | Record<string, unknown>
     const row = Array.isArray(postedBody) ? postedBody[0] : postedBody
     const pk = String(row[idColumn])
-    created.push({ code: id, pk, idColumn })
+    created.push(pk)
 
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
-    renderInApp(<DataFormPage schema={customers} recordId={pk} formMode="edit" />, {
-      initialEntries: [`/nwind/customers/${pk}/edit`],
+    renderInApp(<DataFormPage schema={host} recordId={pk} formMode="edit" />, {
+      initialEntries: [`/admin/${tableName}/${pk}/edit`],
       anyPath: true,
     })
 
-    const notesLabel = notesTitle(customers)
+    const notesLabel = markdownTitle(host, 'notes')
     await user.click(await screen.findByRole('button', { name: `Edit ${notesLabel}` }))
     const notes = await screen.findByRole('textbox', { name: notesLabel })
     expect(await screen.findByText('Paste, drop, or click to add files')).toBeInTheDocument()
@@ -173,24 +250,13 @@ describe('markdown attachments against customers', () => {
     await waitFor(() => {
       const patches = fetchSpy.mock.calls.filter(([input, init]) => {
         const url = String(input)
-        return url.includes('/customers') && (init as RequestInit | undefined)?.method === 'PATCH'
+        return url.includes(`/${tableName}`) && (init as RequestInit | undefined)?.method === 'PATCH'
       })
       expect(patches).toHaveLength(1)
     })
 
-    const res = await db(`/customers?${idColumn}=eq.${encodeURIComponent(pk)}&select=notes`)
+    const res = await db(`/${tableName}?${idColumn}=eq.${encodeURIComponent(pk)}&select=notes`)
     const rows = (await res.json()) as Array<{ notes?: string }>
     expect(rows[0]?.notes).toMatch(/attachment:files\/[^/]+\/content/)
-  })
-
-  it('shrinks an oversize image below the limit and rejects an oversize non-image', async () => {
-    const image = await noisyJpegOverLimit()
-    expect(image.size).toBeGreaterThan(MAX_FILE_BYTES)
-    const shrunk = await prepareMarkdownFile(image)
-    expect(shrunk.size).toBeLessThanOrEqual(MAX_FILE_BYTES)
-    expect(shrunk.type).toBe('image/jpeg')
-
-    const pdf = new File([new Uint8Array(MAX_FILE_BYTES + 1)], 'notes.pdf', { type: 'application/pdf' })
-    await expect(prepareMarkdownFile(pdf)).rejects.toThrow('too-large')
   })
 })

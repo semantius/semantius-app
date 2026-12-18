@@ -79,7 +79,11 @@ export function AttachablesPanel({
             canonicalQuery.error ? (
               <ApiErrorDisplay error={canonicalQuery.error} title={t('Error loading record')} />
             ) : (
-              <AttachableEntity attachable={attachable} parentRef={parentRef} />
+              <AttachableEntity
+                attachable={attachable}
+                parentRef={parentRef}
+                hostAttachables={attachables}
+              />
             )
           ) : null}
         </TabsContent>

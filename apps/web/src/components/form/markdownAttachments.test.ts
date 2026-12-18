@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Attachable, EntityMetadata } from '@/types/metadata'
 import {
+  applyPendingUploadsToMarkdown,
   findPendingIds,
   formatMarkdownFileSnippet,
   formatPendingHref,
@@ -134,6 +135,30 @@ describe('attachment hrefs', () => {
 
     const cleared = removePendingFromFields({ notes: markdown }, ['notes'], id)
     expect(String(cleared.notes)).not.toContain(formatPendingHref(id))
+  })
+
+  it('uploads pending files named in the markdown and leaves unused ones', async () => {
+    const used = 'keep-me'
+    const unused = 'skip-me'
+    const failed = 'fail-me'
+    const markdown = `![a](${formatPendingHref(used)}) and ![b](${formatPendingHref(failed)})`
+    const pending = [
+      { id: used, file: { name: 'a.png' } as File, name: 'a.png', previewUrl: 'blob:a' },
+      { id: unused, file: { name: 'c.png' } as File, name: 'c.png', previewUrl: 'blob:c' },
+      { id: failed, file: { name: 'b.png' } as File, name: 'b.png', previewUrl: 'blob:b' },
+    ]
+    const saved = formatSavedHref('files', '1', 'content')
+    const result = await applyPendingUploadsToMarkdown(markdown, pending, async (item) => {
+      if (item.id === failed) throw new Error('nope')
+      return saved
+    })
+    expect(result.usedIds).toEqual([used])
+    expect(result.failedIds).toEqual([failed])
+    expect(result.failedNames).toEqual(['b.png'])
+    expect(result.text).toContain(saved)
+    expect(result.text).not.toContain(formatPendingHref(used))
+    expect(result.text).not.toContain(formatPendingHref(failed))
+    expect(result.text).not.toContain('![b]')
   })
 })
 

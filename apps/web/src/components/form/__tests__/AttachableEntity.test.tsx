@@ -45,14 +45,36 @@ describe('AttachableEntity records', () => {
     }, { timeout: 15_000 })
 
     const attachables = screen.getByRole('complementary', { name: 'Attachables' })
-    const panel = within(attachables).getByRole('tabpanel')
-    const empty = screen.queryByText(`No ${first.plural_label} found`)
-    const table = panel.querySelector('table')
-    expect(empty || table).toBeTruthy()
+    const entity = attachables.querySelector('[data-slot=attachable-entity]')
+    expect(entity).toBeTruthy()
+    if (first.entity_name === 'comments') {
+      expect(entity!.querySelector('[data-slot=comments-thread]')).toBeTruthy()
+      expect(entity!.querySelector('table')).toBeNull()
+      expect(screen.queryByRole('button', { name: `Add ${first.singular_label}` })).toBeNull()
+    } else {
+      const empty = screen.queryByText(`No ${first.plural_label} found`)
+      const table = entity!.querySelector('table')
+      expect(empty || table).toBeTruthy()
+    }
+
+    const second = customers.attachables![1]
+    expect(second).toBeTruthy()
+    await ui.click(screen.getByRole('tab', { name: second.plural_label }))
+    await waitFor(() => {
+      expect(
+        document.querySelector('[data-slot=attachable-skeleton]') ||
+          screen.queryByText(`No ${second.plural_label} found`) ||
+          screen.getByRole('complementary', { name: 'Attachables' }).querySelector('[data-slot=attachable-entity] table'),
+      ).toBeTruthy()
+    })
+    await waitFor(() => {
+      expect(document.querySelector('[data-slot=attachable-skeleton]')).toBeNull()
+    }, { timeout: 15_000 })
+    expect(screen.getByRole('tab', { name: second.plural_label })).toHaveAttribute('data-active')
 
     const attachableSchema = await callRpc<EntityMetadata>(
       'get_schema',
-      { p_table_name: first.entity_name },
+      { p_table_name: second.entity_name },
       testToken(),
     )
     const orderColumn = attachableSchema.table?.order_column
@@ -63,37 +85,22 @@ describe('AttachableEntity records', () => {
       const requested = fetchSpy.mock.calls.some(([input]) => {
         const url = String(input)
         return (
-          url.includes(`/${first.entity_name}?`) &&
-          url.includes(`${first.entity_name}_links!inner()`) &&
-          url.includes(`${first.entity_name}_links.attached_to=eq.`) &&
+          url.includes(`/${second.entity_name}?`) &&
+          url.includes(`${second.entity_name}_links!inner()`) &&
+          url.includes(`${second.entity_name}_links.attached_to=eq.`) &&
           url.includes(`order=${expectedOrder}`)
         )
       })
       expect(requested).toBe(true)
     })
 
-    const add = await screen.findByRole('button', { name: `Add ${first.singular_label}` })
+    const add = await screen.findByRole('button', { name: `Add ${second.singular_label}` })
     await ui.click(add)
     const dialog = await screen.findByRole('dialog')
-    expect(dialog).toHaveTextContent(`New ${first.singular_label}`)
+    expect(dialog).toHaveTextContent(`New ${second.singular_label}`)
     await waitFor(() => expect(dialog.querySelector('form')).toBeTruthy())
 
     await ui.click(screen.getByRole('button', { name: 'Close' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-
-    const second = customers.attachables![1]
-    expect(second).toBeTruthy()
-    await ui.click(screen.getByRole('tab', { name: second.plural_label }))
-    await waitFor(() => {
-      expect(
-        document.querySelector('[data-slot=attachable-skeleton]') ||
-          screen.queryByText(`No ${second.plural_label} found`) ||
-          within(screen.getByRole('complementary', { name: 'Attachables' })).getByRole('tabpanel').querySelector('table'),
-      ).toBeTruthy()
-    })
-    await waitFor(() => {
-      expect(document.querySelector('[data-slot=attachable-skeleton]')).toBeNull()
-    }, { timeout: 15_000 })
-    expect(screen.getByRole('tab', { name: second.plural_label })).toHaveAttribute('data-active')
   })
 })
