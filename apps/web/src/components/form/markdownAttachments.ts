@@ -113,6 +113,40 @@ export function findPendingIds(markdown: string): string[] {
   return ids
 }
 
+/**
+ * Upload each pending file referenced in `markdown` and rewrite those
+ * `attachment:pending/…` hrefs. Failures drop the snippet. Unused queued
+ * files are left for the caller.
+ */
+export async function applyPendingUploadsToMarkdown(
+  markdown: string,
+  pending: PendingMarkdownFile[],
+  upload: (item: PendingMarkdownFile) => Promise<string>,
+): Promise<{ text: string; usedIds: string[]; failedIds: string[]; failedNames: string[] }> {
+  const byId = new Map(pending.map((item) => [item.id, item]))
+  const seen = new Set<string>()
+  let text = markdown
+  const usedIds: string[] = []
+  const failedIds: string[] = []
+  const failedNames: string[] = []
+  for (const id of findPendingIds(markdown)) {
+    if (seen.has(id)) continue
+    seen.add(id)
+    const item = byId.get(id)
+    if (!item) continue
+    try {
+      const savedHref = await upload(item)
+      text = rewritePendingHref(text, id, savedHref)
+      usedIds.push(id)
+    } catch {
+      text = removePendingHref(text, id)
+      failedIds.push(id)
+      failedNames.push(item.name)
+    }
+  }
+  return { text, usedIds, failedIds, failedNames }
+}
+
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }

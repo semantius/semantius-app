@@ -15,6 +15,7 @@ export interface MarkdownAttachmentsValue {
   target: MarkdownAttachableTarget | null
   pending: PendingMarkdownFile[]
   queueFile: (file: File) => PendingMarkdownFile | null
+  releasePending: (ids: string[]) => void
   clearPending: () => void
 }
 
@@ -24,6 +25,7 @@ const EMPTY: MarkdownAttachmentsValue = {
   target: null,
   pending: [],
   queueFile: () => null,
+  releasePending: () => {},
   clearPending: () => {},
 }
 
@@ -75,6 +77,19 @@ export function MarkdownAttachmentsProvider({
     return item
   }, [target])
 
+  const releasePending = useCallback((ids: string[]) => {
+    if (ids.length === 0) return
+    const drop = new Set(ids)
+    setPending((current) => {
+      const keep: PendingMarkdownFile[] = []
+      for (const file of current) {
+        if (drop.has(file.id)) URL.revokeObjectURL(file.previewUrl)
+        else keep.push(file)
+      }
+      return keep
+    })
+  }, [])
+
   const clearPending = useCallback(() => {
     setPending((current) => {
       revokeAll(current)
@@ -83,8 +98,8 @@ export function MarkdownAttachmentsProvider({
   }, [])
 
   const value = useMemo<MarkdownAttachmentsValue>(
-    () => ({ target, pending, queueFile, clearPending }),
-    [target, pending, queueFile, clearPending],
+    () => ({ target, pending, queueFile, releasePending, clearPending }),
+    [target, pending, queueFile, releasePending, clearPending],
   )
 
   return (

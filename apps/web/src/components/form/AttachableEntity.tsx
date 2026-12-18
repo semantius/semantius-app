@@ -35,10 +35,13 @@ type FormState =
 export function AttachableEntity({
   attachable,
   parentRef,
+  hostAttachables,
 }: {
   attachable: Attachable
   /** Canonical `<entity>:<id>`. `undefined` while canonicalizing; `null` when there is no parent. */
   parentRef: string | null | undefined
+  /** The parent's attachable list, so comments can store images on the host. */
+  hostAttachables?: Attachable[]
 }) {
   const t = useT()
   const canEdit = useCanEditEntity(attachable.edit_permission)
@@ -100,6 +103,7 @@ export function AttachableEntity({
         schema={schema}
         parentRef={parentRef}
         canEdit={canEdit}
+        hostAttachables={hostAttachables}
         emptyIcon={emptyIcon}
         emptyMessage={emptyMessage}
       />
