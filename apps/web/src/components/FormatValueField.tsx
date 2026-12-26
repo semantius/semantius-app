@@ -40,21 +40,30 @@ export function FormatValueField({
 
   if (disabled) return children
 
+  const showOverlay = Boolean(href) && !editing
+
   return (
     <div
       className="relative"
       data-format-value-field=""
-      onFocusCapture={() => setEditing(true)}
+      onFocusCapture={(event) => {
+        // The overlay is a real <a>. Clicking it focuses the link, and if
+        // that were "start editing" React would unmount the <a> before the
+        // click navigates — the form looks like it did nothing. Only focus
+        // on the input (label click, field padding) starts editing.
+        if (event.target instanceof Element && event.target.closest('a')) return
+        setEditing(true)
+      }}
       onBlurCapture={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node)) {
           setEditing(false)
         }
       }}
     >
-      <div className={href && !editing ? '[&_input]:text-transparent [&_input]:caret-transparent' : undefined}>
+      <div className={showOverlay ? '[&_input]:text-transparent [&_input]:caret-transparent' : undefined}>
         {children}
       </div>
-      {href && !editing && (
+      {showOverlay && href && (
         <FormatValueLink
           href={href}
           className="absolute inset-y-0 left-2.5 z-10 flex items-center"

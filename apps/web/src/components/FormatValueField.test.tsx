@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { FormatValueField } from './FormatValueField'
 
@@ -29,6 +29,21 @@ describe('FormatValueField', () => {
     expect(screen.getByRole('textbox', { name: 'Home page' })).toBeInTheDocument()
     await user.click(screen.getByText('Home page'))
     expect(screen.queryByRole('link', { name: 'https://example.com' })).not.toBeInTheDocument()
+  })
+
+  it('keeps the overlay link mounted when the link itself is focused', () => {
+    render(
+      <div>
+        <label htmlFor="site">Home page</label>
+        <FormatValueField href="https://example.com" valueText="https://example.com" id="site" readonly={false}>
+          <input id="site" defaultValue="https://example.com" />
+        </FormatValueField>
+      </div>,
+    )
+    const link = screen.getByRole('link', { name: 'https://example.com' })
+    fireEvent.focus(link)
+    fireEvent.click(link)
+    expect(screen.getByRole('link', { name: 'https://example.com' })).toBeInTheDocument()
   })
 
   it('renders the editor when there is no href', () => {
