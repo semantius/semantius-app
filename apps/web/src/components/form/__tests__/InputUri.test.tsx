@@ -102,4 +102,24 @@ describe('InputUri', () => {
       expect(input.value).toBe('https://example.com/path')
     })
   })
+
+  it('makes a http(s) URI itself the link in view mode', () => {
+    renderControl(<InputUri name="uri" label="Website" inputMode="readonly" />, {
+      defaultValues: { uri: 'https://example.com/path' },
+    })
+    const link = screen.getByRole('link', { name: 'https://example.com/path' })
+    expect(link).toHaveAttribute('href', 'https://example.com/path')
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+  })
+
+  it('makes a http(s) URI itself the link while editing, until the field is focused', () => {
+    renderControl(<InputUri name="uri" label="Website" />, {
+      defaultValues: { uri: 'https://example.com/path' },
+    })
+    const link = screen.getByRole('link', { name: 'https://example.com/path' })
+    expect(link).toHaveAttribute('href', 'https://example.com/path')
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(screen.getByRole('textbox', { name: 'Website' })).toBeInTheDocument()
+  })
 })

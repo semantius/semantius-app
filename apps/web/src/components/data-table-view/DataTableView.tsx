@@ -9,6 +9,8 @@ import { fileMetaGridLabel, fileMetaName, parseFileMeta } from '@/lib/fileMeta'
 import { isSkippedGridColumn } from '@/lib/gridColumns'
 import { isFilterColumn, presetFiltersOf } from '@/lib/filterColumns'
 import { fileDownloadTarget } from '@/lib/fileUrl'
+import { hrefForFormat } from '@/lib/formatLink'
+import { FormatValueLink } from '@/components/FormatValueLink'
 import { FileDownloadButton } from '@/components/ui-ext/file-download'
 import { enumEntries, enumEntry, enumLabel, useFormattingLocale, useT, type TranslateFn } from '@/i18n'
 import { useTable, type FetchTableRows } from '@/hooks/useTable'
@@ -389,11 +391,14 @@ function RecordLabelCell({
   if (!href) {
     return <div className={className} style={style} title={title}>{text}</div>
   }
+  // A record link, not an external URL: no underline, including on hover.
+  // The row's name is the keyboard path into the record (2.1.1); looking like
+  // a web link made company name read as something that opens outside the app.
   return (
     <Link
       to={href}
       search={preserveSearch ? (prev) => prev : undefined}
-      className={cn(className, 'block rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring')}
+      className={cn(className, 'block rounded-sm no-underline hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring')}
       style={style}
       title={title}
       onClick={(e) => e.stopPropagation()}
@@ -1056,6 +1061,18 @@ export function DataTableView({
           }
 
           const text = String(value ?? '-')
+          // Email, url, uri, iri: the value text is the link (underline on
+          // hover). The rest of the cell still opens the record — only the
+          // text navigates out. Company name is format text, so it stays a
+          // record link without looking like an external URL.
+          const formatHref = hrefForFormat(property.format, value)
+          if (formatHref && value != null && String(value) !== '') {
+            return (
+              <div className={truncateClasses} style={truncateStyle} title={showTitle ? text : undefined}>
+                <FormatValueLink href={formatHref}>{text}</FormatValueLink>
+              </div>
+            )
+          }
           if (key === displayColumn) {
             return (
               <RecordLabelCell

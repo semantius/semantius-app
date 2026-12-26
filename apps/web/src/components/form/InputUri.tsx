@@ -1,4 +1,6 @@
 import { Input } from '@/components/ui/input'
+import { hrefForUrl } from '@/lib/formatLink'
+import { FormatValueField } from '@/components/FormatValueField'
 import type { FormControlProps } from './types'
 import { useFormContext } from './FormContext'
 import { FormLabel } from './FormLabel'
@@ -35,12 +37,22 @@ export function InputUri({
   }
   return (
     <form.Field name={name} validators={validators}>
-      {(field: any) => (
+      {(field: any) => {
+        const href = hrefForUrl(field.state.value)
+        const valueText = typeof field.state.value === 'string' ? field.state.value : ''
+        return (
         <>
           {(hidden || readonly) && <input type="hidden" name={name} value={field.state.value || ''} />}
           {!hidden && (
             <div className="pt-2 space-y-1">
               <FormLabel htmlFor={name} label={label} description={description} required={required} error={!!field.state.meta.errors?.[0]} />
+              <FormatValueField
+                href={href}
+                valueText={valueText}
+                id={name}
+                readonly={readonly}
+                disabled={disabled}
+              >
               <Input
                 id={name}
                 name={readonly ? undefined : name}
@@ -58,12 +70,14 @@ export function InputUri({
                 aria-invalid={!!field.state.meta.errors?.[0]}
                 aria-describedby={describedBy(name, { description, error: field.state.meta.errors?.[0], formMode })}
               />
+              </FormatValueField>
               <FormDescription name={name} description={description} error={field.state.meta.errors?.[0]} />
               <FormError name={name} error={field.state.meta.errors?.[0]} />
             </div>
           )}
         </>
-      )}
+        )
+      }}
     </form.Field>
   )
 }

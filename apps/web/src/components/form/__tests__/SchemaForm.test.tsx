@@ -472,6 +472,68 @@ describe('SchemaForm', () => {
       expect(ageInput).toBeDisabled()
     })
 
+    it('makes email and url values themselves the link while the form is editable', () => {
+      render(
+        <SchemaForm
+          schema={{
+            type: 'object',
+            properties: {
+              mail: { type: 'string', format: 'email', title: 'Mail' },
+              homepage: { type: 'string', format: 'url', title: 'Homepage' },
+              site: { type: 'string', format: 'uri', title: 'Site' },
+            },
+          }}
+          initialValue={{
+            mail: 'ada@example.com',
+            homepage: 'https://example.com',
+            site: 'https://uri.example',
+          }}
+        />,
+      )
+      expect(screen.getByRole('link', { name: 'ada@example.com' })).toHaveAttribute(
+        'href',
+        'mailto:ada@example.com',
+      )
+      expect(screen.getByRole('link', { name: 'https://example.com' })).toHaveAttribute(
+        'href',
+        'https://example.com',
+      )
+      expect(screen.getByRole('link', { name: 'https://uri.example' })).toHaveAttribute(
+        'href',
+        'https://uri.example',
+      )
+    })
+
+    it('makes email and url values themselves the link in view mode', () => {
+      render(
+        <SchemaForm
+          schema={{
+            type: 'object',
+            properties: {
+              mail: { type: 'string', format: 'email', title: 'Mail' },
+              homepage: { type: 'string', format: 'url', title: 'Homepage' },
+              site: { type: 'string', format: 'uri', title: 'Site' },
+            },
+          }}
+          formMode="view"
+          initialValue={{
+            mail: 'ada@example.com',
+            homepage: 'https://example.com',
+            site: 'https://uri.example',
+          }}
+        />,
+      )
+      const mail = screen.getByRole('link', { name: 'ada@example.com' })
+      expect(mail).toHaveAttribute('href', 'mailto:ada@example.com')
+      expect(mail).toHaveAttribute('target', '_blank')
+      const site = screen.getByRole('link', { name: 'https://example.com' })
+      expect(site).toHaveAttribute('href', 'https://example.com')
+      expect(site).toHaveAttribute('target', '_blank')
+      const uri = screen.getByRole('link', { name: 'https://uri.example' })
+      expect(uri).toHaveAttribute('href', 'https://uri.example')
+      expect(uri).toHaveAttribute('target', '_blank')
+    })
+
     it('should include readonly field values when form has field-level readonly', async () => {
       const user = userEvent.setup()
       const onSubmit = vi.fn()

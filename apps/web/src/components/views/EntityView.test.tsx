@@ -121,6 +121,10 @@ describe('EntityView — edit_mode', () => {
     )
     const link = within(await findRow(fixture.module_name)).getByRole('link', { name: fixture.module_name })
     expect(link.getAttribute('href')).toMatch(/^\/admin\/modules\/[^/]+$/)
+    // The label is a record link for the keyboard; it must not look like an
+    // external URL (no underline, including on hover).
+    expect(link.className).toMatch(/no-underline/)
+    expect(link.className).not.toMatch(/hover:underline/)
     await ui.click(link)
     const sheet = await screen.findByRole('dialog')
     // Measured once the Sheet has finished opening, never polled: a polled
