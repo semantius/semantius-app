@@ -45,11 +45,14 @@ describe('hrefForEmail', () => {
 })
 
 describe('hrefForFormat', () => {
-  it('routes email and url, and ignores other formats', () => {
+  it('routes email, url, uri and iri, and ignores other formats', () => {
     expect(hrefForFormat('email', 'a@b.co')).toBe('mailto:a@b.co')
     expect(hrefForFormat('idn-email', 'a@b.co')).toBe('mailto:a@b.co')
     expect(hrefForFormat('url', 'https://example.com')).toBe('https://example.com')
+    expect(hrefForFormat('uri', 'https://example.com')).toBe('https://example.com')
+    expect(hrefForFormat('iri', 'https://example.com')).toBe('https://example.com')
+    expect(hrefForFormat('uri', 'javascript:alert(1)')).toBeUndefined()
     expect(hrefForFormat('text', 'https://example.com')).toBeUndefined()
-    expect(hrefForFormat('uri', 'https://example.com')).toBeUndefined()
+    expect(hrefForFormat('uri-reference', 'https://example.com')).toBeUndefined()
   })
 })

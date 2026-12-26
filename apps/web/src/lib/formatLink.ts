@@ -1,5 +1,5 @@
 /**
- * Safe hrefs for catalog `email` / `idn-email` / `url` values.
+ * Safe hrefs for catalog `email` / `idn-email` / `url` / `uri` / `iri` values.
  *
  * The grid and the form both render those formats as a real `<a>` around the
  * text (underline on hover, new tab / mailto). `URL.canParse` also accepts
@@ -31,6 +31,10 @@ export function hrefForEmail(value: unknown): string | undefined {
 
 export function hrefForFormat(format: string | undefined, value: unknown): string | undefined {
   if (format === 'email' || format === 'idn-email') return hrefForEmail(value)
-  if (format === 'url') return hrefForUrl(value)
+  // `url` is the catalog format with an http/https/ftp scheme. Northwind
+  // customers.url is catalog `uri`; `iri` is the same for Unicode. Both are
+  // only linked when the value itself is a linkable http/https/ftp URL —
+  // `javascript:` and `data:` stay text.
+  if (format === 'url' || format === 'uri' || format === 'iri') return hrefForUrl(value)
   return undefined
 }

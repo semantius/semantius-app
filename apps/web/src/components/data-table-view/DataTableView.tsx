@@ -1061,10 +1061,10 @@ export function DataTableView({
           }
 
           const text = String(value ?? '-')
-          // Email and URL: the value text is the link (underline on hover).
-          // The rest of the cell still opens the record — only the text
-          // navigates out. Company name is not one of these formats, so it
-          // stays a record link without looking like an external URL.
+          // Email, url, uri, iri: the value text is the link (underline on
+          // hover). The rest of the cell still opens the record — only the
+          // text navigates out. Company name is format text, so it stays a
+          // record link without looking like an external URL.
           const formatHref = hrefForFormat(property.format, value)
           if (formatHref && value != null && String(value) !== '') {
             return (
