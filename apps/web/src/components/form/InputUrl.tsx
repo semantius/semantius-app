@@ -3,6 +3,8 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/in
 import { buttonVariants } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { inputGroupIconButtonClassName } from '@/lib/utils-ext'
+import { hrefForUrl } from '@/lib/formatLink'
+import { FormatValueLink } from '@/components/FormatValueLink'
 import { useT } from '@/i18n'
 import type { FormControlProps } from './types'
 import { useFormContext } from './FormContext'
@@ -10,16 +12,6 @@ import { FormLabel } from './FormLabel'
 import { FormDescription } from './FormDescription'
 import { FormError } from './FormError'
 import { describedBy } from './fieldAria'
-
-/** Schemes worth offering a link for. `URL.canParse` also accepts `javascript:`
- *  and `data:`, which must never become an href the user can click. */
-const LINKABLE_PROTOCOLS = new Set(['http:', 'https:', 'ftp:'])
-
-function linkTarget(value: unknown): string | undefined {
-  if (typeof value !== 'string' || value === '') return undefined
-  if (!URL.canParse(value)) return undefined
-  return LINKABLE_PROTOCOLS.has(new URL(value).protocol) ? value : undefined
-}
 
 export function InputUrl({
   name,
@@ -40,7 +32,8 @@ export function InputUrl({
     <form.Field name={name} validators={validators}>
       {(field: any) => {
         const error = field.state.meta.errors?.[0]
-        const href = linkTarget(field.state.value)
+        const href = hrefForUrl(field.state.value)
+        const valueText = typeof field.state.value === 'string' ? field.state.value : ''
         return (
           <>
             {(hidden || readonly) && (
@@ -49,6 +42,14 @@ export function InputUrl({
             {!hidden && (
               <div className="pt-2 space-y-1">
                 <FormLabel htmlFor={name} label={label} description={description} required={required} error={!!error} />
+                {readonly && href ? (
+                  // View/readonly: the value itself is the link (underline on
+                  // hover), not a disabled input plus an icon. Clicking the
+                  // text — not the whole field — opens the URL.
+                  <div className="flex h-8 items-center px-2.5">
+                    <FormatValueLink id={name} href={href}>{valueText}</FormatValueLink>
+                  </div>
+                ) : (
                 <InputGroup>
                   <InputGroupInput
                     id={name}
@@ -67,7 +68,7 @@ export function InputUrl({
                     aria-invalid={!!error}
                     aria-describedby={describedBy(name, { description, error, formMode })}
                   />
-                  {href && !disabled && (
+                  {href && !disabled && !readonly && (
                     <InputGroupAddon align="inline-end">
                       {/* A real <a>, not a button with an onClick: that is what a
                           screen reader announces as a link, what middle-click and
@@ -90,6 +91,7 @@ export function InputUrl({
                     </InputGroupAddon>
                   )}
                 </InputGroup>
+                )}
                 <FormDescription name={name} description={description} error={error} />
                 <FormError name={name} error={error} />
               </div>

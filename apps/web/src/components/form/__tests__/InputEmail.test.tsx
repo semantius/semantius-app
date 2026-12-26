@@ -118,4 +118,22 @@ describe('InputEmail', () => {
     const input = container.querySelector('input') as HTMLInputElement
     expect(input.value).toBe('default@example.com')
   })
+
+  it('offers no mailto link while editing', () => {
+    renderControl(<InputEmail name="email" label="Work email" />, {
+      defaultValues: { email: 'user@example.com' },
+    })
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Work email' })).toBeInTheDocument()
+  })
+
+  it('makes the address itself a mailto link in view mode', () => {
+    renderControl(<InputEmail name="email" label="Work email" inputMode="readonly" />, {
+      defaultValues: { email: 'user@example.com' },
+    })
+    const link = screen.getByRole('link', { name: 'user@example.com' })
+    expect(link).toHaveAttribute('href', 'mailto:user@example.com')
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+  })
 })

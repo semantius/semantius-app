@@ -472,6 +472,28 @@ describe('SchemaForm', () => {
       expect(ageInput).toBeDisabled()
     })
 
+    it('makes email and url values themselves the link in view mode', () => {
+      render(
+        <SchemaForm
+          schema={{
+            type: 'object',
+            properties: {
+              mail: { type: 'string', format: 'email', title: 'Mail' },
+              homepage: { type: 'string', format: 'url', title: 'Homepage' },
+            },
+          }}
+          formMode="view"
+          initialValue={{ mail: 'ada@example.com', homepage: 'https://example.com' }}
+        />,
+      )
+      const mail = screen.getByRole('link', { name: 'ada@example.com' })
+      expect(mail).toHaveAttribute('href', 'mailto:ada@example.com')
+      expect(mail).toHaveAttribute('target', '_blank')
+      const site = screen.getByRole('link', { name: 'https://example.com' })
+      expect(site).toHaveAttribute('href', 'https://example.com')
+      expect(site).toHaveAttribute('target', '_blank')
+    })
+
     it('should include readonly field values when form has field-level readonly', async () => {
       const user = userEvent.setup()
       const onSubmit = vi.fn()
