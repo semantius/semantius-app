@@ -119,12 +119,17 @@ describe('InputEmail', () => {
     expect(input.value).toBe('default@example.com')
   })
 
-  it('offers no mailto link while editing', () => {
+  it('makes the address itself a mailto link while editing, until the field is focused', async () => {
+    const user = userEvent.setup()
     renderControl(<InputEmail name="email" label="Work email" />, {
       defaultValues: { email: 'user@example.com' },
     })
-    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    const link = screen.getByRole('link', { name: 'user@example.com' })
+    expect(link).toHaveAttribute('href', 'mailto:user@example.com')
+    expect(link).toHaveAttribute('target', '_blank')
     expect(screen.getByRole('textbox', { name: 'Work email' })).toBeInTheDocument()
+    await user.click(screen.getByText('Work email'))
+    expect(screen.queryByRole('link', { name: 'user@example.com' })).not.toBeInTheDocument()
   })
 
   it('makes the address itself a mailto link in view mode', () => {

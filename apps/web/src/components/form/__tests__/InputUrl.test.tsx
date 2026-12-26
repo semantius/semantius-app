@@ -38,10 +38,11 @@ describe('InputUrl', () => {
     'offers a link for %s',
     (value) => {
       renderControl(<InputUrl name="site" label="Home page" />, { defaultValues: { site: value } })
-      const link = screen.getByRole('link', { name: 'Open Home page in a new tab' })
+      const link = screen.getByRole('link', { name: value })
       expect(link).toHaveAttribute('href', value)
-      // A real link, so middle-click and "open in new tab" work and a screen
-      // reader announces it as a link — not a button with a click handler.
+      // A real link around the text, so middle-click and "open in new tab" work
+      // and a screen reader announces it as a link — not a button with a click
+      // handler, and not the whole field.
       expect(link).toHaveAttribute('target', '_blank')
       expect(link).toHaveAttribute('rel', 'noopener noreferrer')
     },

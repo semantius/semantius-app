@@ -4,7 +4,7 @@ import { buttonVariants } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { inputGroupIconButtonClassName } from '@/lib/utils-ext'
 import { hrefForUrl } from '@/lib/formatLink'
-import { FormatValueLink } from '@/components/FormatValueLink'
+import { FormatValueField } from '@/components/FormatValueField'
 import { useT } from '@/i18n'
 import type { FormControlProps } from './types'
 import { useFormContext } from './FormContext'
@@ -42,14 +42,13 @@ export function InputUrl({
             {!hidden && (
               <div className="pt-2 space-y-1">
                 <FormLabel htmlFor={name} label={label} description={description} required={required} error={!!error} />
-                {readonly && href ? (
-                  // View/readonly: the value itself is the link (underline on
-                  // hover), not a disabled input plus an icon. Clicking the
-                  // text — not the whole field — opens the URL.
-                  <div className="flex h-8 items-center px-2.5">
-                    <FormatValueLink id={name} href={href}>{valueText}</FormatValueLink>
-                  </div>
-                ) : (
+                <FormatValueField
+                  href={href}
+                  valueText={valueText}
+                  id={name}
+                  readonly={readonly}
+                  disabled={disabled}
+                >
                 <InputGroup>
                   <InputGroupInput
                     id={name}
@@ -91,7 +90,7 @@ export function InputUrl({
                     </InputGroupAddon>
                   )}
                 </InputGroup>
-                )}
+                </FormatValueField>
                 <FormDescription name={name} description={description} error={error} />
                 <FormError name={name} error={error} />
               </div>

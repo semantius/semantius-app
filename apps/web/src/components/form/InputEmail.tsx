@@ -1,6 +1,6 @@
 import { Input } from '@/components/ui/input'
 import { hrefForEmail } from '@/lib/formatLink'
-import { FormatValueLink } from '@/components/FormatValueLink'
+import { FormatValueField } from '@/components/FormatValueField'
 import type { FormControlProps } from './types'
 import { useFormContext } from './FormContext'
 import { FormLabel } from './FormLabel'
@@ -35,14 +35,13 @@ export function InputEmail({
           {!hidden && (
             <div className="pt-2 space-y-1">
               <FormLabel htmlFor={name} label={label} description={description} required={required} error={!!field.state.meta.errors?.[0]} />
-              {readonly && href ? (
-                // View/readonly: the address itself is the mailto link
-                // (underline on hover). Clicking the text — not the whole
-                // field — opens the mail client.
-                <div className="flex h-8 items-center px-2.5">
-                  <FormatValueLink id={name} href={href}>{valueText}</FormatValueLink>
-                </div>
-              ) : (
+              <FormatValueField
+                href={href}
+                valueText={valueText}
+                id={name}
+                readonly={readonly}
+                disabled={disabled}
+              >
               <Input
                 id={name}
                 name={readonly ? undefined : name}
@@ -68,7 +67,7 @@ export function InputEmail({
                 aria-invalid={!!field.state.meta.errors?.[0]}
                 aria-describedby={describedBy(name, { description, error: field.state.meta.errors?.[0], formMode })}
               />
-              )}
+              </FormatValueField>
               <FormDescription name={name} description={description} error={field.state.meta.errors?.[0]} />
               <FormError name={name} error={field.state.meta.errors?.[0]} />
             </div>
