@@ -5,11 +5,17 @@ import { useAuth } from '@/hooks/useAuth'
 import { ApiErrorDisplay } from '@/components/ApiErrorDisplay'
 import { buttonVariants } from '@/components/ui/button'
 import { hideAppLoader } from '@/lib/appLoader'
+import { trackEvent } from '@/lib/analytics'
+import { getConfig } from '@/lib/config'
 import { useT } from '@/i18n'
 
 interface ProtectedRouteProps {
   children: ReactNode
 }
+
+// Once per page load: `isReady` can drop and return while the user info is
+// fetched again, and that is not another start.
+let startTracked = false
 
 export function ProtectedRoute({ children }: ProtectedRouteProps) {
   const t = useT()
@@ -42,6 +48,15 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
       hideAppLoader()
     }
   }, [isReady, hasErrors, token])
+
+  // Here and not in main.tsx: a login is a redirect away and back, so the script
+  // starts twice for it, and a visitor who never signs in has not used the app.
+  useEffect(() => {
+    if (!isReady || startTracked) return
+    startTracked = true
+    // The org slug; undefined, and so not sent, without a control plane.
+    trackEvent('app_started', { orgid: getConfig().tenantName })
+  }, [isReady])
 
   // While loading (no token yet, or fetching user info), let the HTML overlay stay visible.
   // Return null so there's no flash of a second spinner.

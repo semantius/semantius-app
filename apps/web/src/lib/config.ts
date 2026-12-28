@@ -83,7 +83,11 @@ export function getConfigError(): string | null {
   return _configError
 }
 
-// Every VITE_ read goes through runtimeEnv(key, buildTimeValue): window.__ENV__
+// Configure optional PostHog error tracking
+export const POSTHOG_KEY = import.meta.env.VITE_POSTHOG_KEY
+export const POSTHOG_HOST = import.meta.env.VITE_POSTHOG_HOST || 'https://us.i.posthog.com'
+
+// Every other VITE_ read goes through runtimeEnv(key, buildTimeValue): window.__ENV__
 // (Docker) wins when it holds a real value, else the Vite-inlined build-time
 // value is used (dev / Vercel / Cloudflare — unchanged). See lib/runtimeEnv.ts.
 function envFallback(): AppConfig {

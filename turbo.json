@@ -4,6 +4,10 @@
     ".env",
     "**/.env.*local"
   ],
+  "globalEnv": [
+    "VITE_POSTHOG_KEY",
+    "VITE_POSTHOG_HOST"
+  ],
   "globalPassThroughEnv": [
     "VITE_OAUTH_CLIENT_ID",
     "VITE_OAUTH_AUTH_ENDPOINT",

@@ -104,6 +104,10 @@ Key variables (see `.env.example` for the full list and comments):
 | `VITE_TRANSLATE_MODE` | Translate mode: `off` (default), `prod` (per-language override records on this deployment's own API, in-app editing for users holding `translations.edit`), or `stage` (a host that holds a copy of the language files and records what the app cannot translate). |
 | `VITE_TRANSLATE_API_URL` | The translate target's base url, answering `GET/POST {base}/translations`. Unset = this deployment's own API. Required with `VITE_TRANSLATE_MODE=stage`. |
 
+**No tracking.** The published image contains no tracking or monitoring. The app's
+optional PostHog support (`VITE_POSTHOG_KEY`) is compiled in at build time, so
+setting that variable on the container has no effect.
+
 **`VITE_OAUTH_CONFIG` shortcut:** instead of setting each `VITE_OAUTH_*_ENDPOINT`,
 point `VITE_OAUTH_CONFIG` at a `.well-known/openid-configuration` URL. The **app**
 fetches it at boot and maps `authorization_endpoint`, `token_endpoint`,

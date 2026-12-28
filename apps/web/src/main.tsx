@@ -17,6 +17,7 @@ import { RouteErrorPage } from './components/RouteErrorPage'
 import { SidebarPrefetch } from './components/layout/SidebarPrefetch'
 import { TranslationsPrefetch } from './components/TranslationsPrefetch'
 import { applyDevUrlToken } from './lib/devUrlToken'
+import { captureError, rootErrorOptions, startMonitoring } from './lib/analytics'
 import { activateLocale, i18n, resolveInitialLocale, translate } from './i18n'
 import { enableCollector } from './i18n/missing'
 import './global.css'
@@ -108,7 +109,7 @@ const queryClient = new QueryClient({
 // language switch. Assigned after both exist, because each is created above.
 router.update({ context: { ...router.options.context, queryClient } })
 
-const root = createRoot(document.getElementById('root')!)
+const root = createRoot(document.getElementById('root')!, rootErrorOptions)
 
 // Load the locale, then the config, then render — in that order, and all inside
 // the one promise chain whose .catch() takes the overlay down.
@@ -132,6 +133,7 @@ activateLocale(resolveInitialLocale()).then(() => initConfig()).then(async () =>
 
   if (configError) {
     hideAppLoader()
+    captureError(new Error(configError))
     root.render(
       <StrictMode>
         <BootFailure
@@ -149,6 +151,9 @@ activateLocale(resolveInitialLocale()).then(() => initConfig()).then(async () =>
   // are pushed in by initConfig() — and a no-op unless the mode discovers
   // (`dev` and `stage`; see src/i18n/missing.ts).
   enableCollector()
+
+  // Nothing at all unless the build set VITE_POSTHOG_KEY.
+  startMonitoring()
 
   root.render(
     <StrictMode>
@@ -195,6 +200,7 @@ activateLocale(resolveInitialLocale()).then(() => initConfig()).then(async () =>
   // login, reached by a different route.
   console.error('[boot] initConfig() failed', err)
   hideAppLoader()
+  captureError(err)
   root.render(
     <StrictMode>
       <BootFailure
