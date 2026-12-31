@@ -71,7 +71,11 @@ function useModules(): { modules: ModuleItem[]; loading: boolean } {
 export function ModuleSwitcher({
   onModuleChange,
 }: {
-  onModuleChange?: (moduleId: number | null, moduleSlug: string | null) => void
+  onModuleChange?: (
+    moduleId: number | null,
+    moduleSlug: string | null,
+    moduleName: string | null,
+  ) => void
 }) {
   const { modules, loading } = useModules()
   const t = useT()
@@ -100,7 +104,7 @@ export function ModuleSwitcher({
 
   React.useEffect(() => {
     if (activeModule && onModuleChange) {
-      onModuleChange(activeModule.id ?? null, activeModule.slug ?? null)
+      onModuleChange(activeModule.id ?? null, activeModule.slug ?? null, activeModule.name ?? null)
     }
   }, [activeModule, onModuleChange])
 

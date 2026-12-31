@@ -22,10 +22,16 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
 
   const [selectedModuleId, setSelectedModuleId] = React.useState<number | null>(null)
   const [selectedModuleSlug, setSelectedModuleSlug] = React.useState<string | null>(null)
+  const [selectedModuleName, setSelectedModuleName] = React.useState<string | null>(null)
 
-  const handleModuleChange = React.useCallback((moduleId: number | null, moduleSlug: string | null) => {
+  const handleModuleChange = React.useCallback((
+    moduleId: number | null,
+    moduleSlug: string | null,
+    moduleName: string | null,
+  ) => {
     setSelectedModuleId(moduleId)
     setSelectedModuleSlug(moduleSlug)
+    setSelectedModuleName(moduleName)
   }, [])
 
   // The API's user record is the floor: /rpc/get_userinfo is fetched on every
@@ -61,7 +67,11 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
             footer) exists; unlabelled siblings are indistinguishable in a
             landmark list. */}
         <nav aria-label={t('Modules and apps')} className="contents">
-          <NavApps moduleId={selectedModuleId} moduleSlug={selectedModuleSlug} />
+          <NavApps
+            moduleId={selectedModuleId}
+            moduleSlug={selectedModuleSlug}
+            moduleName={selectedModuleName}
+          />
           <NavBookmarks />
         </nav>
       </SidebarContent>
