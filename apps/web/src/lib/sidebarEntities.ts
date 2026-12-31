@@ -1,22 +1,31 @@
 import type { TranslateFn } from '@/i18n'
 
+/** The platform module: comments, files and tasks live here as attachables. */
+export const CORE_MODULE_NAME = '_core'
+
 /**
  * The PostgREST query for a module's sidebar entries: its entities that are
- * neither children nor attachables.
+ * not children. Attachables (comments, files, tasks) are omitted only in
+ * `_core`: they are reached through the record they are attached to, in that
+ * record's attachables panel. In every other module an attachable is a
+ * first-class sidebar entry — a tenant can mark any entity attachable and
+ * still want it listed.
  *
- * An attachable (comments, files, tasks) is reached through the record it is
- * attached to, in that record's attachables panel, so it has no entry of its
- * own. `not.is.true` rather than `eq.false`, like `is_child`, so a null counts
- * as "not attachable".
+ * `not.is.true` rather than `eq.false`, like `is_child` (and `is_attachable`
+ * in `_core`), so a null counts as "not that".
  *
  * Shared by `NavApps`, which renders the list, and the module index route,
  * which redirects to its first entry when analytics is off. Both must send the
- * SAME string: the react-query key includes it, so the two share one cache
- * entry, and "first entry" means first in the order the sidebar shows — which
- * is why both also sort through `sortSidebarEntities`.
+ * SAME string, including the same `moduleName`: the react-query key includes
+ * it, so the two share one cache entry, and "first entry" means first in the
+ * order the sidebar shows — which is why both also sort through
+ * `sortSidebarEntities`. `_core` adds `is_attachable=not.is.true`; any other
+ * name does not.
  */
-export function sidebarEntitiesQuery(moduleId: number): string {
-  return `module_id=eq.${moduleId}&is_child=not.is.true&is_attachable=not.is.true&select=table_name,plural_label,singular_label,name_sort,entity_type`
+export function sidebarEntitiesQuery(moduleId: number, moduleName: string): string {
+  const hideAttachables = moduleName === CORE_MODULE_NAME
+  const attachableFilter = hideAttachables ? '&is_attachable=not.is.true' : ''
+  return `module_id=eq.${moduleId}&is_child=not.is.true${attachableFilter}&select=table_name,plural_label,singular_label,name_sort,entity_type`
 }
 
 /**

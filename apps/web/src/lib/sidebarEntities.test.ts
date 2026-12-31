@@ -2,10 +2,21 @@ import { describe, it, expect, beforeAll } from 'vitest'
 import { translate } from '@/i18n'
 import { initConfig } from '@/lib/config'
 import { db } from '@/test/moduleFixture'
-import { sidebarEntitiesQuery, sidebarSortKey, sortSidebarEntities } from './sidebarEntities'
+import {
+  CORE_MODULE_NAME,
+  sidebarEntitiesQuery,
+  sidebarSortKey,
+  sortSidebarEntities,
+} from './sidebarEntities'
 
 async function entities(query: string): Promise<Record<string, unknown>[]> {
   const res = await db(`/entities?${query}`)
+  expect(res.status).toBe(200)
+  return res.json()
+}
+
+async function modules(): Promise<{ id: number; module_name: string }[]> {
+  const res = await db('/modules?select=id,module_name')
   expect(res.status).toBe(200)
   return res.json()
 }
@@ -15,20 +26,44 @@ describe('sidebarEntitiesQuery', () => {
     await initConfig()
   })
 
+  it('hides attachables only in the query for _core', () => {
+    expect(sidebarEntitiesQuery(1, CORE_MODULE_NAME)).toContain('is_attachable=not.is.true')
+    expect(sidebarEntitiesQuery(1, 'nwind')).not.toContain('is_attachable')
+    expect(sidebarEntitiesQuery(1, 'nwind')).toContain('is_child=not.is.true')
+  })
+
   // Against the tenant: the filter is only right if PostgREST reads it the way
   // the code means it, and a renamed column would answer 400, not an empty list.
-  it('leaves out attachable entities and keeps the rest of their module', async () => {
-    const attachables = await entities('is_attachable=is.true&select=table_name,module_id')
+  it('leaves out attachable entities in _core', async () => {
+    const core = (await modules()).find((m) => m.module_name === CORE_MODULE_NAME)
+    expect(core).toBeTruthy()
+
+    const listed = (await entities(sidebarEntitiesQuery(core!.id, core!.module_name))).map(
+      (e) => e.table_name,
+    )
+    const attachables = await entities(
+      `module_id=eq.${core!.id}&is_attachable=is.true&select=table_name`,
+    )
     // comments, files and tasks; the attachables panel tests rely on them too.
     expect(attachables.length).toBeGreaterThan(0)
+    expect(listed.length).toBeGreaterThan(0)
+    for (const { table_name } of attachables) expect(listed).not.toContain(table_name)
+  })
 
-    for (const moduleId of new Set(attachables.map((e) => Number(e.module_id)))) {
-      const listed = (await entities(sidebarEntitiesQuery(moduleId))).map((e) => e.table_name)
-      const inModule = attachables.filter((e) => Number(e.module_id) === moduleId)
+  it('keeps attachable entities in modules other than _core', async () => {
+    const other = (await modules()).find((m) => m.module_name !== CORE_MODULE_NAME)
+    expect(other).toBeTruthy()
 
-      expect(listed.length).toBeGreaterThan(0)
-      for (const { table_name } of inModule) expect(listed).not.toContain(table_name)
-    }
+    const listed = (await entities(sidebarEntitiesQuery(other!.id, other!.module_name)))
+      .map((e) => e.table_name)
+      .sort()
+    const nonChildren = (
+      await entities(`module_id=eq.${other!.id}&is_child=not.is.true&select=table_name`)
+    )
+      .map((e) => e.table_name)
+      .sort()
+    expect(listed.length).toBeGreaterThan(0)
+    expect(listed).toEqual(nonChildren)
   })
 })
 

@@ -35,9 +35,11 @@ import {
 export function NavApps({
   moduleId,
   moduleSlug,
+  moduleName,
 }: {
   moduleId: number | null
   moduleSlug: string | null
+  moduleName: string | null
 }) {
   const { isMobile, setOpenMobile } = useSidebar()
   const matchRoute = useMatchRoute()
@@ -49,8 +51,8 @@ export function NavApps({
   // view over `entities` and it has been dropped, so asking for it answers
   // PGRST205 and this whole group renders as an error card.
   const { data: tables, isLoading, error } = useTable('entities', {
-    query: moduleId ? sidebarEntitiesQuery(moduleId) : '',
-    enabled: !!moduleId,
+    query: moduleId != null && moduleName != null ? sidebarEntitiesQuery(moduleId, moduleName) : '',
+    enabled: moduleId != null && moduleName != null,
   })
 
   // The tables query is disabled until a module is known, and a disabled query

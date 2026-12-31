@@ -83,7 +83,7 @@ function ModuleFirstEntryRedirect({ module }: { module: Module }) {
   const t = useT()
   const formattingLocale = useFormattingLocale()
   const { data: entities, isLoading, error } = useTable('entities', {
-    query: sidebarEntitiesQuery(module.id),
+    query: sidebarEntitiesQuery(module.id, module.module_name),
   })
 
   const first = entities
