@@ -61,3 +61,19 @@ export function canEditEntity(
   if (!editPermission) return true
   return hasPermission(rpcUserInfo, editPermission)
 }
+
+/**
+ * Whether the user may open rows of an entity.
+ *
+ * Same shape as `canEditEntity`: an unnamed `view_permission` is open to every
+ * signed-in user; a named one is closed until `/rpc/get_userinfo` lists it.
+ * Used when a record's canonical entity is not the one in the URL — if the
+ * user cannot open it there, the current form stays.
+ */
+export function canViewEntity(
+  rpcUserInfo: PermissionHolder,
+  viewPermission: string | null | undefined,
+): boolean {
+  if (!viewPermission) return true
+  return hasPermission(rpcUserInfo, viewPermission)
+}

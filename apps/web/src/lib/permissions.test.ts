@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canEditEntity, hasAllPermissions, hasAnyPermission, hasPermission, permissionsOf } from './permissions'
+import { canEditEntity, canViewEntity, hasAllPermissions, hasAnyPermission, hasPermission, permissionsOf } from './permissions'
 
 /**
  * Runs in `node`. The previous version of these tests built a full
@@ -104,6 +104,27 @@ describe('permission rules', () => {
 
     it('is false before the RPC has resolved when a permission is named', () => {
       expect(canEditEntity(null, 'customers.edit')).toBe(false)
+    })
+  })
+
+  describe('canViewEntity', () => {
+    it('is true when the table names no view permission', () => {
+      expect(canViewEntity(null, null)).toBe(true)
+      expect(canViewEntity(null, undefined)).toBe(true)
+      expect(canViewEntity(null, '')).toBe(true)
+      expect(canViewEntity(admin, null)).toBe(true)
+    })
+
+    it('is true when the named permission is held', () => {
+      expect(canViewEntity(admin, 'customers.edit')).toBe(true)
+    })
+
+    it('is false when the named permission is not held', () => {
+      expect(canViewEntity(admin, 'customers.create')).toBe(false)
+    })
+
+    it('is false before the RPC has resolved when a permission is named', () => {
+      expect(canViewEntity(null, 'customers.edit')).toBe(false)
     })
   })
 })

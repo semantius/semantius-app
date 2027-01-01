@@ -3,6 +3,7 @@ import { useCallback, useMemo, useRef, useState } from 'react'
 import { type EntityViewProps, type ChildRelation } from "@/types/metadata"
 import { useTable, type FetchTableRows } from '@/hooks/useTable'
 import { useRpc } from '@/hooks/useRpc'
+import { useCanonicalRecordRedirect } from '@/hooks/useCanonicalRecordRedirect'
 import { useCanEditEntity } from '@/hooks/useUserPermissions'
 import { DataTableView, type DeleteConfirmationProps, type RowMenuItem } from '@/components/data-table-view/DataTableView'
 import { EntityBreadcrumb } from '@/components/EntityBreadcrumb'
@@ -15,7 +16,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
-import { Plus } from 'lucide-react'
+import { Loader2, Plus } from 'lucide-react'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { DataFormPage } from '@/components/data-table-view/DataFormPage'
 import { useT } from '@/i18n'
@@ -412,6 +413,17 @@ export function EntityView({ moduleId: _moduleId, table_name: _table_name, recor
   const isEditMode = !!editMatch
   const recordId = editMatch?.[1] || viewMatch?.[1]
   const isOpen = isCreateMode || !!recordId
+  // The open record, not the list: a click, a title link and a bookmark all
+  // land here. `record_ref_canonical` then sends an `is_a` row to its own form.
+  const standaloneRecordId = standaloneViewMatch?.[1] || null
+  const openedRecordId = isStandaloneNew
+    ? null
+    : standaloneRecordId || (isCreateMode ? null : recordId ?? null)
+  const { dest: canonicalDest, pending: canonicalPending } = useCanonicalRecordRedirect(
+    table_name,
+    openedRecordId ?? null,
+  )
+  const waitForCanonical = canonicalPending || !!canonicalDest
 
   const fieldCount = Object.keys(metadata.properties || {}).length
 
@@ -438,7 +450,15 @@ export function EntityView({ moduleId: _moduleId, table_name: _table_name, recor
 
   // Render standalone form (with breadcrumbs, no data table)
   if (isStandalone) {
-    const standaloneRecordId = standaloneViewMatch?.[1] || null
+    if (waitForCanonical) {
+      return (
+        <div className="@container space-y-6">
+          <div className="flex items-center justify-center p-8" aria-busy="true">
+            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+          </div>
+        </div>
+      )
+    }
     return (
       <StandaloneFormView
         metadata={metadata}
@@ -636,16 +656,22 @@ export function EntityView({ moduleId: _moduleId, table_name: _table_name, recor
               space below the action bar and (b) make the pinned position differ from the
               resting position, causing the bar to "jump" up when scrolled to the end. */}
           <div className="flex-1 overflow-y-auto px-6">
-            <DataFormPage
-              schema={metadata}
-              recordId={isCreateMode ? null : recordId}
-              onClose={handleClose}
-              formMode={isCreateMode ? 'create' : (isEditMode ? 'edit' : (canEdit ? 'edit' : 'view'))}
-              formId={OVERLAY_FORM_ID}
-              onBeforeSubmit={handleOverlayBeforeSubmit}
-              onAfterSubmit={onAfterSubmit}
-              createDefaults={createDefaults}
-            />
+            {waitForCanonical ? (
+              <div className="flex items-center justify-center p-8" aria-busy="true">
+                <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+              </div>
+            ) : (
+              <DataFormPage
+                schema={metadata}
+                recordId={isCreateMode ? null : recordId}
+                onClose={handleClose}
+                formMode={isCreateMode ? 'create' : (isEditMode ? 'edit' : (canEdit ? 'edit' : 'view'))}
+                formId={OVERLAY_FORM_ID}
+                onBeforeSubmit={handleOverlayBeforeSubmit}
+                onAfterSubmit={onAfterSubmit}
+                createDefaults={createDefaults}
+              />
+            )}
           </div>
         </SheetContent>
       </Sheet>
@@ -663,16 +689,22 @@ export function EntityView({ moduleId: _moduleId, table_name: _table_name, recor
               {childButtons}
             </div>
           </DialogHeader>
-          <DataFormPage
-            schema={metadata}
-            recordId={isCreateMode ? null : recordId}
-            onClose={handleClose}
-            formMode={isCreateMode ? 'create' : (canEdit ? 'edit' : 'view')}
-            formId={OVERLAY_FORM_ID}
-            onBeforeSubmit={handleOverlayBeforeSubmit}
-            onAfterSubmit={onAfterSubmit}
-            createDefaults={createDefaults}
-          />
+          {waitForCanonical ? (
+            <div className="flex items-center justify-center p-8" aria-busy="true">
+              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+            </div>
+          ) : (
+            <DataFormPage
+              schema={metadata}
+              recordId={isCreateMode ? null : recordId}
+              onClose={handleClose}
+              formMode={isCreateMode ? 'create' : (canEdit ? 'edit' : 'view')}
+              formId={OVERLAY_FORM_ID}
+              onBeforeSubmit={handleOverlayBeforeSubmit}
+              onAfterSubmit={onAfterSubmit}
+              createDefaults={createDefaults}
+            />
+          )}
         </DialogContent>
       </Dialog>
     </div>

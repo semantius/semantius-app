@@ -1,9 +1,9 @@
-import { beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { DataFormPage } from '@/components/data-table-view/DataFormPage'
 import { bootApp, renderInApp } from '@/test/appHarness'
-import { db } from '@/test/moduleFixture'
+import { PREFIX, db } from '@/test/moduleFixture'
 import { testToken } from '@/test/session'
 import { callRpc } from '@/lib/apiClient'
 import type { EntityMetadata } from '@/types/metadata'
@@ -102,5 +102,106 @@ describe('AttachableEntity records', () => {
 
     await ui.click(screen.getByRole('button', { name: 'Close' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+})
+
+function tasksListUrls(fetchSpy: MockInstance<typeof fetch>): string[] {
+  return fetchSpy.mock.calls
+    .map(([input]) => String(input))
+    .filter((url) => {
+      const path = new URL(url, 'http://local').pathname
+      return path.endsWith('/tasks') && url.includes('tasks_links!inner()')
+    })
+}
+
+/**
+ * A record with both `tasks` and `onboarding_tasks` switched on must not list
+ * ONT rows on the Tasks tab. A host with only `tasks` among the task family
+ * keeps showing every linked task.
+ */
+describe('AttachableEntity is_a tabs', () => {
+  let fetchSpy: MockInstance<typeof fetch>
+  let taskId: string | undefined
+
+  beforeEach(async () => {
+    await bootApp()
+    fetchSpy = vi.spyOn(globalThis, 'fetch')
+    taskId = undefined
+  })
+
+  afterEach(async () => {
+    fetchSpy.mockRestore()
+    if (taskId) await db(`/tasks?id=eq.${encodeURIComponent(taskId)}`, { method: 'DELETE' })
+  })
+
+  it('leaves is_a rows out of the tasks tab when onboarding_tasks has its own tab', async () => {
+    const onboardings = await callRpc<EntityMetadata>(
+      'get_schema',
+      { p_table_name: 'onboardings' },
+      testToken(),
+    )
+    expect(onboardings.attachables?.map((item) => item.entity_name)).toEqual(
+      expect.arrayContaining(['tasks', 'onboarding_tasks']),
+    )
+    const title = `${PREFIX}isa_tab_${crypto.randomUUID().slice(0, 8)}`
+    const created = await db('/tasks', {
+      method: 'POST',
+      body: JSON.stringify({ title, status: 10, priority: 30, attached_to: 'onboardings:1' }),
+    })
+    expect(created.ok, await created.clone().text()).toBe(true)
+    const [row] = (await created.json()) as { id: string }[]
+    taskId = row.id
+
+    const ui = userEvent.setup()
+    const { queryClient } = renderInApp(
+      <DataFormPage schema={onboardings} recordId="1" formMode="edit" />,
+      { initialEntries: ['/hcm/onboardings/1/view'], anyPath: true },
+    )
+
+    await ui.click(await screen.findByRole('tab', { name: 'Tasks' }))
+    await waitFor(() => {
+      expect(document.querySelector('[data-slot=attachable-skeleton]')).toBeNull()
+    }, { timeout: 15_000 })
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0), { timeout: 20_000 })
+
+    await waitFor(() => {
+      const urls = tasksListUrls(fetchSpy)
+      expect(urls.some((url) => url.includes('id=not.like.ONT-*'))).toBe(true)
+      expect(urls.some((url) => url.includes('id=not.like.OFT-*'))).toBe(false)
+    })
+
+    const attachables = screen.getByRole('complementary', { name: 'Attachables' })
+    expect(await within(attachables).findByText(title)).toBeTruthy()
+    expect(within(attachables).queryByText('[DEMO] Welcome and policy briefing')).toBeNull()
+    expect(within(attachables).getByText('1-1 of 1 item')).toBeTruthy()
+  })
+
+  it('does not filter the tasks tab when it is the only task-family tab', async () => {
+    const customers = await callRpc<EntityMetadata>(
+      'get_schema',
+      { p_table_name: 'customers' },
+      testToken(),
+    )
+    expect(customers.attachables?.some((item) => item.entity_name === 'onboarding_tasks')).toBe(false)
+    const idColumn = customers.table?.id_column
+    const rows = (await (await db(`/customers?select=${idColumn}&limit=1`)).json()) as Record<string, unknown>[]
+    const recordId = String(rows[0][idColumn as string])
+
+    const ui = userEvent.setup()
+    renderInApp(
+      <DataFormPage schema={customers} recordId={recordId} formMode="edit" />,
+      { initialEntries: [`/nwind/customers/${recordId}/view`], anyPath: true },
+    )
+
+    await ui.click(await screen.findByRole('tab', { name: 'Tasks' }))
+    await waitFor(() => {
+      expect(document.querySelector('[data-slot=attachable-skeleton]')).toBeNull()
+    }, { timeout: 15_000 })
+
+    await waitFor(() => {
+      const urls = tasksListUrls(fetchSpy)
+      expect(urls.length).toBeGreaterThan(0)
+      expect(urls.some((url) => url.includes('id=not.like.'))).toBe(false)
+    })
   })
 })
