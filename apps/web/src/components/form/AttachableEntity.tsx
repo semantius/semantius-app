@@ -12,11 +12,18 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import { NamedIcon } from '@/components/ui-ext/named-icon'
 import { useRpc } from '@/hooks/useRpc'
+import { useTable } from '@/hooks/useTable'
 import { useCanEditEntity } from '@/hooks/useUserPermissions'
 import { useT } from '@/i18n'
 import type { Attachable, EntityMetadata } from '@/types/metadata'
 import { CommentsThread } from './CommentsThread'
-import { attachableAttachedToFilter, attachableLinksEmbed } from './attachables'
+import {
+  attachableAttachedToFilter,
+  attachableIsaPrefixFilters,
+  attachableLinksEmbed,
+  ISA_PREFIX_CATALOG_QUERY,
+  type IsaPrefixCatalogRow,
+} from './attachables'
 
 const DataFormPage = lazy(() =>
   import('@/components/data-table-view/DataFormPage').then((module) => ({ default: module.DataFormPage })),
@@ -54,15 +61,29 @@ export function AttachableEntity({
 
   const schema = schemaQuery.data
   const idColumn = schema?.table?.id_column || 'id'
+  const hostTabNames = useMemo(
+    () => (hostAttachables ?? []).map((item) => item.entity_name),
+    [hostAttachables],
+  )
+  const needsIsaCatalog = hostTabNames.length > 1
+  const catalogQuery = useTable<IsaPrefixCatalogRow>('entities', {
+    query: ISA_PREFIX_CATALOG_QUERY,
+    enabled: parentRef != null && parentRef !== undefined && needsIsaCatalog,
+  })
+  const catalogPending = needsIsaCatalog && catalogQuery.isLoading
 
   const extraSelect = useMemo(
     () => [attachableLinksEmbed(attachable.entity_name)],
     [attachable.entity_name],
   )
-  const extraFilters = useMemo(
-    () => (parentRef ? [attachableAttachedToFilter(attachable.entity_name, parentRef)] : []),
-    [attachable.entity_name, parentRef],
-  )
+  const extraFilters = useMemo(() => {
+    if (!parentRef) return []
+    const isaFilters =
+      needsIsaCatalog && catalogQuery.data
+        ? attachableIsaPrefixFilters(attachable.entity_name, hostTabNames, catalogQuery.data, idColumn)
+        : []
+    return [attachableAttachedToFilter(attachable.entity_name, parentRef), ...isaFilters]
+  }, [attachable.entity_name, parentRef, needsIsaCatalog, catalogQuery.data, hostTabNames, idColumn])
 
   const emptyIcon = (
     <NamedIcon name={attachable.icon_name || 'square-plus'} className="h-12 w-12 mb-2" />
@@ -94,6 +115,8 @@ export function AttachableEntity({
       </div>
     )
   } else if (!schema?.table) {
+    body = <AttachableSkeleton />
+  } else if (catalogPending) {
     body = <AttachableSkeleton />
   } else if (attachable.entity_name === 'comments') {
     // Standalone `/admin/comments` stays on EntityView's grid. This panel is

@@ -280,3 +280,45 @@ describe('EntityView — multi-reference child buttons', () => {
     expect(screen.queryByRole('button', { name: 'Attachables...' })).not.toBeInTheDocument()
   })
 })
+
+/**
+ * An `is_a` row opened on its base entity (My Tasks, a bookmark, the title
+ * link) goes to that record's own form. A plain task stays.
+ */
+describe('EntityView — canonical is_a record', () => {
+  let tasks: EntityMetadata
+
+  beforeEach(async () => {
+    await bootApp()
+    tasks = await callRpc<EntityMetadata>('get_schema', { p_table_name: 'tasks' }, testToken())
+  })
+
+  it('opens an onboarding task on the onboarding_tasks form', async () => {
+    const { router } = renderInApp(
+      <EntityView moduleId="admin" table_name="tasks" recordId="ONT-5" metadata={tasks} />,
+      { initialEntries: ['/admin/tasks/ONT-5/view'], anyPath: true },
+    )
+    await waitFor(() => {
+      expect(router.history.location.pathname).toBe('/hcm/onboarding_tasks/ONT-5/view')
+    })
+  })
+
+  it('opens an onboarding task from the overlay URL too', async () => {
+    const { router } = renderInApp(
+      <EntityView moduleId="admin" table_name="tasks" recordId="ONT-5" metadata={tasks} />,
+      { initialEntries: ['/admin/tasks/ONT-5'], anyPath: true },
+    )
+    await waitFor(() => {
+      expect(router.history.location.pathname).toBe('/hcm/onboarding_tasks/ONT-5/view')
+    })
+  })
+
+  it('keeps a plain task on the tasks form', async () => {
+    const { router } = renderInApp(
+      <EntityView moduleId="admin" table_name="tasks" recordId="TASK-1" metadata={tasks} />,
+      { initialEntries: ['/admin/tasks/TASK-1/view'], anyPath: true },
+    )
+    await screen.findByRole('heading', { level: 1, name: /Collect overdue payment/i })
+    expect(router.history.location.pathname).toBe('/admin/tasks/TASK-1/view')
+  })
+})

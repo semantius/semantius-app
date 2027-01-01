@@ -7,7 +7,7 @@
  */
 
 import { useAuth } from '@/hooks/useAuth'
-import { canEditEntity, hasAllPermissions, hasAnyPermission, hasPermission } from '@/lib/permissions'
+import { canEditEntity, canViewEntity, hasAllPermissions, hasAnyPermission, hasPermission } from '@/lib/permissions'
 
 /**
  * Whether the current user holds a specific permission.
@@ -43,4 +43,13 @@ export function useUserHasAllPermissions(names: string[]): boolean {
 export function useCanEditEntity(editPermission: string | null | undefined): boolean {
   const { rpcUserInfo } = useAuth()
   return canEditEntity(rpcUserInfo, editPermission)
+}
+
+/**
+ * Whether the current user may open rows of an entity.
+ * @param viewPermission - The table's `view_permission`, or empty when the table is open.
+ */
+export function useCanViewEntity(viewPermission: string | null | undefined): boolean {
+  const { rpcUserInfo } = useAuth()
+  return canViewEntity(rpcUserInfo, viewPermission)
 }
